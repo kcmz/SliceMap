@@ -7,7 +7,7 @@ set -euo pipefail
 # Bütünü okunmadan çalışmasın diye işlev içinde (curl | bash).
 ana() {
 PROJE="${1:-${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}}"
-PAKET="${PAKET:-https://github.com/kcmz/SliceMap/releases/latest/download/slicemap-web.zip}"
+PAKET="${PAKET:-https://codeload.github.com/kcmz/SliceMap/tar.gz/refs/heads/paket}"
 BOLGE="${BOLGE:-eur3}" # Firestore'un yeri (Avrupa). Sonradan değiştirilemez.
 
 if [ -z "$PROJE" ]; then
@@ -22,8 +22,8 @@ trap 'rm -rf "${klasor:-}"' EXIT
 cd "$klasor"
 
 echo "1/5 Oyun indiriliyor"
-curl -fsSL -o paket.zip "$PAKET"
-unzip -q paket.zip
+curl -fsSL -o paket.tar.gz "$PAKET"
+tar -xzf paket.tar.gz --strip-components=1
 
 echo "2/5 Web uygulaması hazırlanıyor"
 uygulama() { fb apps:list WEB --json | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")).result||[];console.log(r[0]?r[0].appId:"")'; }
