@@ -135,6 +135,35 @@ func _init() -> void:
 	ok(e.current("arrow")["id"] == "dart", "alınmamış ürün takılmaz")
 	e.trial["arrow"] = "ari"
 	ok(e.current("arrow")["id"] == "ari" and not e.has("arrow", "ari"), "deneme sahiplik vermez")
+	e = Economy.new()
+	e.pack = true
+	e.choose("arrow", "ari")
+	ok(e.current("arrow")["id"] == "ari" and e.owned.is_empty(), "paket sahiplik kaydı yazmaz")
+	e.pack = false
+	ok(e.current("arrow")["price"] == 0, "paket gidince ilk ürüne döner")
+	for kind: String in Economy.KINDS:
+		for i: Dictionary in Economy.SHOP[kind]: e.owned[kind + "/" + i["id"]] = true
+	e.earned = 9999
+	e.drop_unpaid()
+	ok(not e.owned.is_empty(), "parası ödenmiş takım kalır")
+	e.earned = 300
+	e.coins = 300
+	e.drop_unpaid()
+	ok(e.owned.is_empty() and e.coins == 300, "ödenmemiş takım geri alınır")
+	e = Economy.new()
+	ok(e.claim_ad(5) == 30 and e.claim_ad(5) == 30 and e.claim_ad(5) == 30 and e.claim_ad(5) == 0 and e.coins == 90, "günde üç reklam jetonu")
+	ok(e.ads_left(6) == 3 and e.ads_left(4) == 0 and e.claim_ad(6) == 30, "ertesi gün yenilenir")
+	# İki cihaz: birinde alınan ürünün jetonu ötekinde de düşer
+	var e2: Economy = Economy.new()
+	e = Economy.new()
+	e.add(300)
+	e2.merge(e.to_dict())
+	e.buy("effect", "yaprak")
+	e2.merge(e.to_dict())
+	ok(e2.coins == 150 and e2.has("effect", "yaprak"), "başka cihazda harcanan jeton düşer")
+	e2.add(20)
+	e.merge(e2.to_dict())
+	ok(e.coins == 170 and e.earned == 320, "sonra kazanılan eklenir")
 	# Günlük
 	e = Economy.new()
 	ok(e.claim(100) == 20 and e.claim(100) == 0 and e.claim(101) == 30, "seri artar")
@@ -203,6 +232,9 @@ func _init() -> void:
 	spell(s, "KALEM")
 	ok(s.submit_word() == "win" and s.economy.coins == before + 70 and s.submit_word() == "" and s.economy.coins == before + 70, "gizli kelime 50 + 20 jeton, bir kez")
 	ok(s.words.missed() == 10, "geçen 10 saniye 10 jeton kaçırır")
+	s.double_word()
+	s.double_word()
+	ok(s.economy.coins == before + 140 and s.words.missed() == 10, "kelime ödülü bir kez ikiye katlanır")
 	for kind: int in [WordGame.Kind.MAKE, WordGame.Kind.BOTH]:
 		s.words.index = 0
 		s.words.open(rng_of(1))
@@ -220,6 +252,12 @@ func _init() -> void:
 	s.words.begin()
 	ok(s.words.tick(31.0) and not s.words.won and s.words.coins == 0 and not s.words.pick(0), "süre bitince jeton yok")
 	ok(s.words.missed() == 80, "süre bitince bütün ödül kaçar")
+	s.words.offer()
+	ok(s.words.phase == WordGame.Phase.OFFER, "ek süre önerilir")
+	s.words.extend()
+	ok(s.words.pick(0) and not s.words.tick(14.0) and s.words.tick(2.0), "ek süre 15 saniye")
+	s.words.offer()
+	ok(s.words.phase == WordGame.Phase.END, "ek süre bir kez")
 	var fw: GameState = fresh()
 	fw.merge_cloud(s.cloud_json())
 	ok(fw.words.total == 5 and fw.words.index == s.words.index, "harfler buluttan gelir")

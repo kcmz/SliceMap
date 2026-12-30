@@ -21,6 +21,8 @@ var pages: Array[Vector2i] = LevelConfig.pages(PAGE)
 var tab: int = 0
 var picked: String = ""      # mağazada seçilen ürün
 var doubled: bool = false
+var spent: int = 0             # mağazada son harcanan, jetonun yanında uçar
+var spent_time: float = 9.0
 var after_word: Callable     # kelime oyunundan sonra nereye
 var word_note: String = ""   # son denemenin karşılığı
 var word_shake: float = 0.0
@@ -141,6 +143,24 @@ func _on_rewarded(purpose: String) -> void:
 				platform.save(state.cloud_json())
 				audio.play("coin")
 				_confetti(30)
+		"coins":
+			if state.economy.claim_ad(GameState.today()) > 0:
+				audio.play("coin")
+				_confetti(20)
+				_save()
+			_offer_coins()
+		"word_time":
+			if mode == Mode.WORD:
+				state.words.extend()
+				last_tick = 0
+				word_note = ""
+				audio.play("star", 1.2)
+		"word_double":
+			if mode == Mode.WORD:
+				state.double_word()
+				platform.save(state.cloud_json())
+				audio.play("coin")
+				_confetti(30)
 		"try":
 			if mode == Mode.SHOP and picked != "":
 				state.economy.trial[TABS[tab][0]] = picked
@@ -153,9 +173,7 @@ func _on_bought(product: String) -> void:
 		state.no_ads = true
 		ads.no_ads = true
 	elif product == Iap.COSMETICS:
-		for kind: String in Economy.KINDS:
-			for i: Dictionary in Economy.SHOP[kind]:
-				state.economy.owned[kind + "/" + i["id"]] = true
+		state.economy.pack = true
 	audio.play("win")
 	_save()
 
@@ -192,7 +210,14 @@ func _set_mode(m: int) -> void:
 	if m == Mode.MENU:
 		state.economy.trial.clear()
 		set_palette(state.economy.current("frame"))
+	if m == Mode.MENU or m == Mode.DAILY:
+		_offer_coins()
 	banner_on = false # yeri _draw belirler
+
+
+func _offer_coins() -> void:
+	if state.economy.ads_left(GameState.today()) > 0:
+		ads.offer("coins")
 
 
 ## Özetten çıkış: sırası geldiyse önce geçiş reklamı.
@@ -229,6 +254,7 @@ func _word_submit() -> void:
 			mode_time = 0.0
 			audio.play("win")
 			_confetti(60)
+			ads.offer("word_double")
 			platform.save(state.cloud_json())
 		"": pass
 		_:
@@ -322,6 +348,8 @@ func _action(id: String) -> void:
 			else:
 				_leave(_next_level)
 		"word":
+			if state.words.phase == WordGame.Phase.INTRO:
+				ads.offer("word_time")
 			state.words.begin()
 			state.store()
 			platform.save(state.cloud_json())
@@ -340,6 +368,9 @@ func _action(id: String) -> void:
 			state.words.mix(rng)
 			audio.play("cut", 1.1)
 		"submit": _word_submit()
+		"word_end":
+			state.words.give_up()
+			mode_time = 0.0
 		"word_done": _leave(after_word)
 		"pause":
 			field.retract()
@@ -419,6 +450,8 @@ func _buy() -> void:
 		state.economy.choose(kind, picked)
 		audio.play("cut", 1.2)
 	elif state.economy.buy(kind, picked):
+		spent = state.economy.item(kind, picked)["price"]
+		spent_time = 0.0
 		audio.play("win")
 		_confetti(30)
 	else:
@@ -461,6 +494,8 @@ func _process(delta: float) -> void:
 		if timed_out:
 			mode_time = 0.0
 			audio.play("hit")
+			if ads.can_show("word_time"):
+				state.words.offer()
 		elif state.words.phase == WordGame.Phase.RUN and sec <= 10 and sec != last_tick:
 			last_tick = sec
 			audio.play("tick", 1.0 if sec > 3 else 1.3)
@@ -480,6 +515,7 @@ func _process(delta: float) -> void:
 			list[i]["life"] -= dt / float(list[i]["span"])
 			if list[i]["life"] <= 0.0:
 				list.remove_at(i)
+	spent_time += dt
 	pool.step(dt)
 	queue_redraw()
 
@@ -903,6 +939,9 @@ func _draw_panel() -> void:
 	if mode == Mode.MENU:
 		_button("start", "Başla", main_button, true)
 		_speed_choice(mid)
+		if state.economy.ads_left(GameState.today()) > 0 and ads.can_show("coins"):
+			var gift: Rect2 = Rect2(origin.x, origin.y - 264.0, 170, 78)
+			_button("reward", "+%d" % Economy.AD_COINS, gift, false, false, 1, 34, "Reklam izle")
 		_text("Hedef %%%d. Çizgini topa değdirme." % target, Vector2(cx, y + 4.0), 32, line)
 		_row(x, y + 44.0, [["maps", "Haritalar", ""], ["shop", "Mağaza", ""], ["daily", "Günlük", ""]], 1)
 		if state.economy.anything_ready(GameState.today()):
@@ -935,7 +974,7 @@ func _draw_panel() -> void:
 			_text("3 yıldız %d sn, 2 yıldız %d sn" % [goal[0], goal[1]], mid + Vector2(0, 240), 30, Color(muted_ink, fade))
 			_letter_row(mid + Vector2(0, 284), 44.0)
 			_button("next", "Kelime oyunu" if state.words.ready() else _next_label(), main_button, true)
-			var low: float = _offer("double", "Reklam izle, jeton 2 katı", x, y + 24.0) if not doubled else y + 24.0
+			var low: float = _offer("double", "Reklam izle: +%d jeton" % state.won_coins, x, y + 24.0) if not doubled else y + 24.0
 			_button("start", "Tekrar", Rect2(x, low, 290, 110), false, false, 1)
 			_button("menu", "Menü", Rect2(x + 310.0, low, 290, 110), false, false, 2)
 		Mode.OVER:
@@ -1055,6 +1094,14 @@ func _draw_word() -> void:
 			if w.kind != WordGame.Kind.FIND:
 				_text("Üretilen kelime: %d / %d" % [w.found.size(), WordGame.NEED], Vector2(cx, y + 750.0), 34, muted_ink)
 				_text("  ".join(w.found), Vector2(cx, y + 805.0), 40, LIME)
+		WordGame.Phase.OFFER:
+			_text("Süre bitti", Vector2(cx, y), 72, RED)
+			_text("Kelimeyi hâlâ bulabilirsin", Vector2(cx, y + 100.0), 36, line)
+			for i: int in w.tiles.size():
+				_tile(w.tiles[i], Vector2(cx + (i - 2) * 130.0, y + 230.0), 116.0)
+			if ads.can_show("word_time"):
+				_button("reward", "Reklam izle: +%d saniye" % int(WordGame.EXTRA), Rect2(x, y + 370.0, 652, 120), false, true, 1)
+			_button("word_end", "Sonucu gör", Rect2(cx - 190.0, y + 510.0, 380, 110), false, false, 2)
 		WordGame.Phase.END:
 			_text("Harika!" if w.won else "Süre bitti", Vector2(cx, y), 72, LIME if w.won else RED)
 			_text("Gizli kelime", Vector2(cx, y + 110.0), 34, muted_ink)
@@ -1068,10 +1115,13 @@ func _draw_word() -> void:
 				var r: Rect2 = Rect2(x + side * 333.0, y + 395.0, 319, 130)
 				_panel(r, panel, Color.TRANSPARENT, 26, false)
 				_text(["Kazandığın", "Kaçırdığın"][side], r.position + Vector2(159.5, 36), 28, muted_ink)
-				_coins([w.coins, w.missed()][side], r.position + Vector2(159.5, 86), 50, [GOLD, BACK][side])
+				_coins([w.coins * (2 if w.doubled else 1), w.missed()][side], r.position + Vector2(159.5, 86), 50, [GOLD, BACK][side])
 			_text("Hemen bulsaydın %d jeton alırdın" % (w.coins + w.missed()) if w.won else "5 oyun daha kazan, yeni harflerle dene", Vector2(cx, y + 565.0), 30, muted_ink)
 			_button("word_done", "Devam", Rect2(cx - 190.0, y + 610.0, 380, 130), true)
-			_button("menu", "Menü", Rect2(cx - 145.0, y + 760.0, 290, 110), false, false, 1)
+			var low: float = y + 760.0
+			if w.won and not w.doubled:
+				low = _offer("word_double", "Reklam izle: +%d jeton" % w.coins, cx - 300.0, low)
+			_button("menu", "Menü", Rect2(cx - 145.0, low, 290, 110), false, false, 1)
 
 
 func _row(x: float, y: float, items: Array, order: int) -> void:
@@ -1086,6 +1136,8 @@ func _draw_shop() -> void:
 	var y0: float = maxf(60.0, view.y / 2.0 - 590.0)
 	_text("Mağaza", Vector2(cx, y0), 56, line)
 	_coins(state.economy.coins, Vector2(cx + 250.0, y0), 36, line)
+	if spent_time < 1.6:
+		_text("-%d" % spent, Vector2(cx + 250.0, y0 - 44.0), 34, Color(RED, minf(1.0, (1.6 - spent_time) * 2.0)))
 	for i: int in TABS.size():
 		_button("tab:%d" % i, TABS[i][1], Rect2(x + i * 222.0, y0 + 60.0, 208, 90), false, i == tab, 0, 32)
 	var kind: String = TABS[tab][0]
@@ -1119,7 +1171,7 @@ func _draw_shop() -> void:
 	if iap.available():
 		if not state.no_ads:
 			_button("iap:" + Iap.NO_ADS, "Reklamları kaldır", Rect2(x, y, 319, 104), false, false, 4, 32)
-		_button("iap:" + Iap.COSMETICS, "Hepsini aç", Rect2(x + 333.0, y, 319, 104), false, false, 4, 32)
+		_button("iap:" + Iap.COSMETICS, "Hepsini aç (deneme)", Rect2(x + 333.0, y, 319, 104), false, false, 4, 28)
 		y += 118.0
 	if state.economy.trial.is_empty():
 		_button("menu", "Geri", Rect2(x, y, 652, 104), false, false, 4)
@@ -1189,4 +1241,9 @@ func _draw_daily() -> void:
 			_text("Alındı", Vector2(r.end.x - 90.0, r.get_center().y), 32, LIME)
 		else:
 			_coins(t["coins"], Vector2(r.end.x - 90.0, r.get_center().y), 36, GOLD)
-	_button("menu", "Geri", Rect2(x, y + 420.0, 652, 104), false, false, 3)
+	var left: int = eco.ads_left(day)
+	if left > 0 and ads.can_show("coins"):
+		_button("reward", "%d jeton" % Economy.AD_COINS, Rect2(x, y + 420.0, 319, 104), false, true, 3, 34, "Reklam izle, %d hak" % left)
+		_button("menu", "Geri", Rect2(x + 333.0, y + 420.0, 319, 104), false, false, 3)
+	else:
+		_button("menu", "Geri", Rect2(x, y + 420.0, 652, 104), false, false, 3)

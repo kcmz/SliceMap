@@ -4,10 +4,11 @@ extends RefCounted
 ## data/words.json: word gizli kelime, mix harflerin geliş sırası, clue ipucu, valid geçerli kelimeler.
 
 enum Kind { FIND, MAKE, BOTH } # gizli kelimeyi bul, kelime üret, ikisinden biri
-enum Phase { INTRO, RUN, PAUSE, END }
+enum Phase { INTRO, RUN, PAUSE, OFFER, END } # OFFER: süre bitti, kelime gizli, ek süre önerilir
 
 const LETTERS: int = 5
 const TIME: float = 30.0
+const EXTRA: float = 15.0 # reklamla bir kez
 const NEED: int = 3    # üretilecek kelime sayısı
 const SHORTEST: int = 3
 const REWARD: int = 50 # artı kalan her saniye için 1 jeton
@@ -26,6 +27,8 @@ var found: Array[String] = []
 var left: float = TIME
 var won: bool = false
 var coins: int = 0
+var extended: bool = false
+var doubled: bool = false
 
 
 func add_letter() -> void:
@@ -55,6 +58,8 @@ func open(rng: RandomNumberGenerator) -> void:
 	left = TIME
 	won = false
 	coins = 0
+	extended = false
+	doubled = false
 
 
 ## Süreyi başlatır. Harfler burada harcanır, yarıda bırakmak yeni süre kazandırmaz.
@@ -62,7 +67,7 @@ func begin() -> void:
 	if phase == Phase.INTRO:
 		got = 0
 		index = (index + 1) % SETS.size()
-	if phase != Phase.END:
+	if phase == Phase.INTRO or phase == Phase.PAUSE:
 		phase = Phase.RUN
 
 
@@ -80,6 +85,23 @@ func tick(dt: float) -> bool:
 		return false
 	phase = Phase.END
 	return true
+
+
+func offer() -> void:
+	if phase == Phase.END and not won and not extended:
+		phase = Phase.OFFER
+
+
+func extend() -> void:
+	if phase == Phase.OFFER:
+		extended = true
+		left = EXTRA
+		phase = Phase.RUN
+
+
+func give_up() -> void:
+	if phase == Phase.OFFER:
+		phase = Phase.END
 
 
 func current() -> String:

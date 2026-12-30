@@ -147,6 +147,13 @@ func submit_word() -> String:
 	return r
 
 
+func double_word() -> void:
+	if words.won and not words.doubled:
+		words.doubled = true
+		economy.add(words.coins)
+		store()
+
+
 # --- kayıt ---
 
 func cloud_json() -> String:
@@ -180,6 +187,7 @@ func restore(path: String = SAVE) -> void:
 			no_ads = d.get("no_ads") == true
 			level = Economy._num(d, "level")
 			merge_cloud(str(d.get("cloud", "")))
+			economy.drop_unpaid()
 	else:
 		var old: ConfigFile = ConfigFile.new() # ilk prototiplerin kaydı
 		if old.load(OLD_SAVE) == OK:

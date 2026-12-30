@@ -4,6 +4,8 @@ extends RefCounted
 
 const KINDS: Array[String] = ["arrow", "frame", "effect"]
 const DAILY: Array[int] = [20, 30, 40, 50, 60, 80, 150]
+const AD_COINS: int = 30  # reklam izleyince
+const AD_LIMIT: int = 3   # günde en çok
 const TASKS: Array[Dictionary] = [
 	{"key": "win", "text": "3 harita kazan", "goal": 3, "coins": 40},
 	{"key": "combo", "text": "3'lü kombo yap", "goal": 3, "coins": 30},
@@ -18,9 +20,12 @@ var coins: int = 0
 var earned: int = 0 # bugüne dek kazanılan; bulutta hangi cüzdanın güncel olduğunu gösterir
 var owned: Dictionary = {}    # "tür/kimlik" -> true
 var chosen: Dictionary = {}   # tür -> kimlik
+var pack: bool = false        # "Hepsini aç" ürünü; mağaza her açılışta yeniden bildirir, kaydedilmez
 var trial: Dictionary = {}    # tür -> bir oyunluk denenen kimlik
 var claimed_day: int = -1     # günlük ödülün alındığı son gün
 var streak: int = 0
+var ad_day: int = -1
+var ad_count: int = 0
 var task_day: int = -1
 var task_done: Dictionary = {}    # görev anahtarı -> ilerleme
 var task_claimed: Dictionary = {}
@@ -53,11 +58,14 @@ func item(kind: String, id: String) -> Dictionary:
 
 
 func current(kind: String) -> Dictionary:
-	return item(kind, trial.get(kind, chosen.get(kind, "")))
+	if trial.has(kind):
+		return item(kind, trial[kind])
+	var id: String = chosen.get(kind, "")
+	return item(kind, id if has(kind, id) else "")
 
 
 func has(kind: String, id: String) -> bool:
-	return item(kind, id)["price"] == 0 or owned.has(kind + "/" + id)
+	return item(kind, id)["price"] == 0 or pack or owned.has(kind + "/" + id)
 
 
 func buy(kind: String, id: String) -> bool:
@@ -74,6 +82,32 @@ func choose(kind: String, id: String) -> void:
 	if has(kind, id):
 		chosen[kind] = id
 		trial.erase(kind)
+
+
+## İlk sürümlerde denemedeki "Hepsini aç" bütün ürünleri bedava kalıcı yapıyordu; ödenmemiş tam takımı geri alır.
+func drop_unpaid() -> void:
+	var sum: int = 0
+	for kind: String in KINDS:
+		for i: Dictionary in SHOP[kind]:
+			if i["price"] > 0 and not owned.has(kind + "/" + i["id"]):
+				return
+			sum += i["price"]
+	if sum > earned - coins:
+		owned.clear()
+
+
+## Bugün reklamla alınabilecek jeton ödülü sayısı.
+func ads_left(day: int) -> int:
+	return AD_LIMIT if day > ad_day else maxi(0, AD_LIMIT - ad_count)
+
+
+func claim_ad(day: int) -> int:
+	if ads_left(day) == 0:
+		return 0
+	ad_count = 1 if day > ad_day else ad_count + 1
+	ad_day = maxi(day, ad_day)
+	add(AD_COINS)
+	return AD_COINS
 
 
 # --- günlük ---
@@ -140,10 +174,11 @@ func anything_ready(day: int) -> bool:
 # --- kayıt ---
 
 func to_dict() -> Dictionary:
-	return {"coins": coins, "earned": earned, "owned": owned, "chosen": chosen, "claimed_day": claimed_day, "streak": streak, "task_day": task_day, "task_done": task_done, "task_claimed": task_claimed}
+	return {"coins": coins, "earned": earned, "owned": owned, "chosen": chosen, "claimed_day": claimed_day, "streak": streak, "ad_day": ad_day, "ad_count": ad_count, "task_day": task_day, "task_done": task_done, "task_claimed": task_claimed}
 
 
-## Alınan ürünler birleşir; cüzdan ve günlük durum daha çok kazanılmış olandan gelir.
+## Alınan ürünler birleşir. Cüzdanda kazanılanın ve harcananın büyüğü geçerlidir: başka cihazda harcanan jeton geri gelmez.
+## Günlük durum daha çok kazanılmış kayıttan gelir.
 func merge(d: Dictionary) -> void:
 	var o: Variant = d.get("owned")
 	if o is Dictionary:
@@ -151,12 +186,17 @@ func merge(d: Dictionary) -> void:
 			for i: Dictionary in SHOP[kind]:
 				if o.has(kind + "/" + i["id"]):
 					owned[kind + "/" + i["id"]] = true
-	if _num(d, "earned") <= earned:
+	var other: int = maxi(0, _num(d, "earned"))
+	var used: int = maxi(earned - coins, other - clampi(_num(d, "coins"), 0, other))
+	var newer: bool = other > earned
+	earned = maxi(earned, other)
+	coins = maxi(0, earned - used)
+	if not newer:
 		return
-	earned = _num(d, "earned")
-	coins = clampi(_num(d, "coins"), 0, earned)
 	claimed_day = _num(d, "claimed_day", -1)
 	streak = clampi(_num(d, "streak"), 0, DAILY.size())
+	ad_day = _num(d, "ad_day", -1)
+	ad_count = maxi(0, _num(d, "ad_count"))
 	task_day = _num(d, "task_day", -1)
 	for pair: Array in [["task_done", task_done], ["task_claimed", task_claimed]]:
 		pair[1].clear()
