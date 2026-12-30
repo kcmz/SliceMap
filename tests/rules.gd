@@ -227,11 +227,11 @@ func _init() -> void:
 	s.words.pause()
 	ok(not s.words.tick(99.0), "duraklayınca süre durur")
 	s.words.begin()
-	ok(s.words.got == 0 and s.words.index == 1 and not s.words.tick(10.0), "devam yeni harf harcamaz")
+	ok(s.words.got == 0 and s.words.index == 1 and not s.words.tick(20.0), "devam yeni harf harcamaz")
 	var before: int = s.economy.coins
 	spell(s, "KALEM")
-	ok(s.submit_word() == "win" and s.economy.coins == before + 70 and s.submit_word() == "" and s.economy.coins == before + 70, "gizli kelime 50 + 20 jeton, bir kez")
-	ok(s.words.missed() == 10, "geçen 10 saniye 10 jeton kaçırır")
+	ok(s.submit_word() == "win" and s.economy.coins == before + 70 and s.submit_word() == "" and s.economy.coins == before + 70, "gizli kelime 20. saniyede 70 jeton, bir kez")
+	ok(s.words.missed() == 10, "ilk 10 saniyeden sonraki her saniye 1 jeton kaçırır")
 	s.double_word()
 	s.double_word()
 	ok(s.economy.coins == before + 140 and s.words.missed() == 10, "kelime ödülü bir kez ikiye katlanır")
@@ -247,14 +247,21 @@ func _init() -> void:
 		spell(s, "ELMA")
 		s.submit_word()
 		spell(s, "KEL")
-		ok(s.submit_word() == "win", "üç kelime kazandırır")
+		ok(s.submit_word() == "win" and s.words.coins == 40 and s.words.missed() == 40, "üç kelime yarım ödül")
 	for kind: int in WordGame.Kind.values():
 		s.words.index = 0
 		s.words.open(rng_of(1))
 		s.words.kind = kind
 		s.words.begin()
 		spell(s, "KALEM")
-		ok(s.submit_word() == "win" and s.words.coins == 80, "gizli kelime her türde kazandırır")
+		s.words.tick(9.0)
+		ok(s.submit_word() == "win" and s.words.coins == 80 and s.words.missed() == 0, "hızlı bulunan gizli kelime tam ödül")
+		s.words.index = 0
+		s.words.open(rng_of(1))
+		s.words.kind = kind
+		s.words.begin()
+		spell(s, "KEMAL")
+		ok(s.submit_word() == "win" and s.words.coins == 40 and s.words.missed() == 40, "başka beş harfli kelime yarım ödül")
 	s.words.open(rng_of(1))
 	s.words.begin()
 	ok(s.words.tick(31.0) and not s.words.won and s.words.coins == 0 and not s.words.pick(0), "süre bitince jeton yok")

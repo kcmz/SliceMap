@@ -1058,7 +1058,7 @@ func _draw_word() -> void:
 					_tile(w.tiles[i], Vector2(cx + (i - 2) * 130.0, y + 230.0), 116.0 * z)
 			_text(rule, Vector2(cx, y + 390.0), 38, line)
 			_text("%d saniyen var" % int(WordGame.TIME), Vector2(cx, y + 450.0), 34, muted_ink)
-			_text("Ödül %d jeton, kalan her saniye için 1 jeton daha" % WordGame.REWARD, Vector2(cx, y + 500.0), 28, muted_ink)
+			_text("Gizli kelime %d, başka kelimeler %d jeton" % [WordGame.best(), WordGame.best() / 2], Vector2(cx, y + 500.0), 28, muted_ink)
 			_button("word", "Başla", Rect2(cx - 190.0, y + 580.0, 380, 130), true)
 			_button("menu", "Menü", Rect2(cx - 145.0, y + 740.0, 290, 110), false, false, 1)
 		WordGame.Phase.PAUSE:
@@ -1069,7 +1069,7 @@ func _draw_word() -> void:
 		WordGame.Phase.RUN:
 			var hurry: bool = w.left <= 10.0
 			_text("%d" % ceili(w.left), Vector2(cx, y), 72, RED if hurry else line)
-			_coins(w.prize(), Vector2(cx + 262.0, y), 38, GOLD)
+			_coins(w.prize(w.kind != WordGame.Kind.MAKE), Vector2(cx + 262.0, y), 38, GOLD)
 			_panel(Rect2(x, y + 56.0, 652, 18), panel, Color.TRANSPARENT)
 			_panel(Rect2(x, y + 56.0, maxf(18.0, 652.0 * w.left / WordGame.TIME), 18), RED if hurry else LIME, Color.TRANSPARENT)
 			_text(rule, Vector2(cx, y + 130.0), 36, line)
@@ -1116,7 +1116,12 @@ func _draw_word() -> void:
 				_panel(r, panel, Color.TRANSPARENT, 26, false)
 				_text(["Kazandığın", "Kaçırdığın"][side], r.position + Vector2(159.5, 36), 28, muted_ink)
 				_coins([w.coins * (2 if w.doubled else 1), w.missed()][side], r.position + Vector2(159.5, 86), 50, [GOLD, BACK][side])
-			_text("Hemen bulsaydın %d jeton alırdın" % (w.coins + w.missed()) if w.won else "5 oyun daha kazan, yeni harflerle dene", Vector2(cx, y + 565.0), 30, muted_ink)
+			var tip: String = "5 oyun daha kazan, yeni harflerle dene"
+			if w.won and not w.secret:
+				tip = "Gizli kelimeyi bulsaydın %d jeton alırdın" % w.top
+			elif w.won:
+				tip = "İlk %d saniyede bulsaydın %d jeton alırdın" % [int(WordGame.GRACE), w.top] if w.missed() > 0 else "En yüksek ödülü aldın!"
+			_text(tip, Vector2(cx, y + 565.0), 30, muted_ink)
 			_button("word_done", "Devam", Rect2(cx - 190.0, y + 610.0, 380, 130), true)
 			var low: float = y + 760.0
 			if w.won and not w.doubled:

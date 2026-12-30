@@ -11,7 +11,8 @@ const TIME: float = 30.0
 const EXTRA: float = 15.0 # reklamla bir kez
 const NEED: int = 3    # üretilecek kelime sayısı
 const SHORTEST: int = 3
-const REWARD: int = 50 # artı kalan her saniye için 1 jeton
+const REWARD: int = 50 # artı kalan her saniye için 1 jeton; gizli kelime dışındaki yollar yarısını verir
+const GRACE: float = 10.0 # ilk saniyelerde ödül azalmaz
 static var SETS: Array = (load("res://data/words.json") as JSON).data
 
 var index: int = 0     # sıradaki harf takımı
@@ -27,6 +28,8 @@ var found: Array[String] = []
 var left: float = TIME
 var won: bool = false
 var coins: int = 0
+var top: int = 0       # sonuçta alınabilecek en yüksek jeton
+var secret: bool = false # gizli kelimenin kendisi bulundu
 var extended: bool = false
 var doubled: bool = false
 
@@ -58,6 +61,8 @@ func open(rng: RandomNumberGenerator) -> void:
 	left = TIME
 	won = false
 	coins = 0
+	top = best()
+	secret = false
 	extended = false
 	doubled = false
 
@@ -118,14 +123,19 @@ func pick(i: int) -> bool:
 	return true
 
 
-## Şu an kazanılsa verilecek jeton; süre başında en yüksektir.
-func prize() -> int:
-	return REWARD + int(left)
+static func best() -> int:
+	return REWARD + int(TIME)
 
 
-## Sonuçta kaçan jeton: en yüksek ödülle alınan arasındaki fark.
+## Şu an kazanılsa verilecek jeton. Gizli kelime tam, başka kelimeler yarım ödül.
+func prize(hidden: bool) -> int:
+	var full: int = REWARD + int(left if extended else minf(TIME, left + GRACE))
+	return full if hidden else full / 2
+
+
+## Sonuçta kaçan jeton. Başka kelimeyle kazanınca o an gizli kelimenin vereceğine göre sayılır.
 func missed() -> int:
-	return REWARD + int(TIME) - coins
+	return top - coins
 
 
 func undo() -> void:
@@ -159,7 +169,9 @@ func submit() -> String:
 	# Beş harfi de kullanan kelime her türde kazandırır; gizli kelimeyle aynı olması gerekmez.
 	if w.length() == LETTERS or (kind != Kind.FIND and found.size() >= NEED):
 		won = true
-		coins = prize()
+		secret = w == str(puzzle["word"])
+		coins = prize(secret)
+		top = best() if secret else prize(true)
 		phase = Phase.END
 		return "win"
 	return "ok"
