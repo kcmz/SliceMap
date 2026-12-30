@@ -156,8 +156,8 @@ func submit() -> String:
 	if kind == Kind.FIND and w.length() < LETTERS:
 		return "small"
 	found.append(w)
-	# Aynı beş harften çıkan başka bir kelime de gizli kelime yerine geçer.
-	if (kind != Kind.MAKE and w.length() == LETTERS) or (kind != Kind.FIND and found.size() >= NEED):
+	# Beş harfi de kullanan kelime her türde kazandırır; gizli kelimeyle aynı olması gerekmez.
+	if w.length() == LETTERS or (kind != Kind.FIND and found.size() >= NEED):
 		won = true
 		coins = prize()
 		phase = Phase.END

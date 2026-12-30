@@ -248,6 +248,13 @@ func _init() -> void:
 		s.submit_word()
 		spell(s, "KEL")
 		ok(s.submit_word() == "win", "üç kelime kazandırır")
+	for kind: int in WordGame.Kind.values():
+		s.words.index = 0
+		s.words.open(rng_of(1))
+		s.words.kind = kind
+		s.words.begin()
+		spell(s, "KALEM")
+		ok(s.submit_word() == "win" and s.words.coins == 80, "gizli kelime her türde kazandırır")
 	s.words.open(rng_of(1))
 	s.words.begin()
 	ok(s.words.tick(31.0) and not s.words.won and s.words.coins == 0 and not s.words.pick(0), "süre bitince jeton yok")

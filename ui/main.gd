@@ -1047,7 +1047,7 @@ func _draw_word() -> void:
 	var cx: float = view.x / 2.0
 	var x: float = cx - 326.0
 	var y: float = maxf(70.0, view.y / 2.0 - 500.0)
-	var rule: String = ["Gizli kelimeyi bul", "%d kelime üret" % WordGame.NEED, "Gizli kelimeyi bul ya da %d kelime üret" % WordGame.NEED][w.kind]
+	var rule: String = ["Gizli kelimeyi bul", "%d kelime ya da %d harfli kelime bul" % [WordGame.NEED, WordGame.LETTERS], "Gizli kelimeyi bul ya da %d kelime üret" % WordGame.NEED][w.kind]
 	match w.phase:
 		WordGame.Phase.INTRO:
 			_text("Kelime oyunu", Vector2(cx, y), 60, line)
