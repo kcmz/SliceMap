@@ -66,6 +66,22 @@ func _init() -> void:
 	s.field.lives = 0
 	s.revive()
 	ok(not s.lost() and s.field.lives == 1, "devam can verir")
+	# x2 hız
+	s = fresh()
+	s.fast = true
+	ok(s.speed == 1, "hız oyun sürerken değişmez")
+	s.start(rng_of(1))
+	s.field.balls[0]["vel"] = Vector2.ZERO
+	s.tick(0.5)
+	ok(s.speed == 2 and absf(s.time - 1.0) < 0.001 and absf(s.field.along + s.field.side * 600.0 - 360.0) < 1.0, "x2: saat ve ok iki kat hızlı")
+	s = fresh()
+	s.fast = true
+	s.start(rng_of(1))
+	win(s, 1.0)
+	ok(s.won_coins == 100 and s.economy.coins == 100 and s.won_stars == 3, "x2 jetonu ikiye katlar")
+	for m: Dictionary in LevelConfig.LIST:
+		ok(LevelConfig.risk(m, false) in [1, 2, 3] and LevelConfig.risk(m, true) == LevelConfig.risk(m, false) + 2, "risk " + m["name"])
+	ok(LevelConfig.risk(LevelConfig.LIST[0], false) == 1 and LevelConfig.risk(LevelConfig.LIST[7], false) == 2 and LevelConfig.risk(LevelConfig.LIST[27], false) == 3, "risk harita ile artar")
 	# Jetonla devam
 	s = fresh()
 	s.economy.add(160)

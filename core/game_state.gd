@@ -12,6 +12,8 @@ var progress: Progress = Progress.new()
 var economy: Economy = Economy.new()
 var words: WordGame = WordGame.new()
 var level: int = 0
+var fast: bool = false   # seçilen hız: x2
+var speed: int = 1       # süren oyunun hızı, jetonu da bu kadar katlar
 var hold: bool = false
 var muted: bool = false
 var no_ads: bool = false # yalnız bu cihazda; mağaza "geri yükle" ile yeniden verir
@@ -40,6 +42,7 @@ func config() -> Dictionary:
 
 func start(rng: RandomNumberGenerator) -> void:
 	field = Field.from_map(config(), rng)
+	speed = 2 if fast else 1
 	time = 0.0
 	limit = config()["time"]
 	combo = 0
@@ -62,7 +65,9 @@ func lost() -> bool:
 
 
 ## Oyunu ilerletir ve görüntünün işleyeceği olayları döndürür.
-func tick(dt: float) -> Array[Dictionary]:
+## x2 hızda top, ok ve saat birlikte hızlanır; yıldız süreleri ve rekorlar bu yüzden karşılaştırılabilir kalır.
+func tick(real: float) -> Array[Dictionary]:
+	var dt: float = real * speed
 	time += dt
 	combo_left = maxf(0.0, combo_left - dt)
 	if combo_left <= 0.0:
@@ -92,7 +97,7 @@ func _win() -> void:
 	won_stars = 1 if revived else LevelConfig.stars_for(config(), time)
 	var first: bool = not progress.stars.has(config()["id"])
 	new_best = progress.win(config()["id"], time, won_stars)
-	won_coins = Economy.win_coins(won_stars, first, best_combo)
+	won_coins = Economy.win_coins(won_stars, first, best_combo) * speed
 	economy.add(won_coins)
 	words.add_letter()
 	var day: int = today()
@@ -162,7 +167,7 @@ func merge_cloud(json: String) -> void:
 func store(path: String = SAVE) -> void:
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"level": level, "hold": hold, "muted": muted, "no_ads": no_ads, "cloud": cloud_json()}))
+		f.store_string(JSON.stringify({"level": level, "hold": hold, "fast": fast, "muted": muted, "no_ads": no_ads, "cloud": cloud_json()}))
 
 
 func restore(path: String = SAVE) -> void:
@@ -170,6 +175,7 @@ func restore(path: String = SAVE) -> void:
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if d is Dictionary:
 			hold = d.get("hold") == true
+			fast = d.get("fast") == true
 			muted = d.get("muted") == true
 			no_ads = d.get("no_ads") == true
 			level = Economy._num(d, "level")

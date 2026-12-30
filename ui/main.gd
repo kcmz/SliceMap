@@ -5,6 +5,7 @@ enum Mode { MENU, MAPS, SHOP, DAILY, PLAY, PAUSE, DEAD, WIN, OVER, WAIT, WORD }
 
 const DEAD_TIME: float = 0.8
 const PAGE: int = 15
+const RISKS: Array[String] = ["Düşük", "Orta", "Yüksek", "Çok yüksek", "Aşırı"]
 const TABS: Array[Array] = [["arrow", "Oklar"], ["frame", "Temalar"], ["effect", "Efektler"]]
 
 var state: GameState = GameState.new()
@@ -298,6 +299,11 @@ func _action(id: String) -> void:
 			state.hold = not state.hold
 			state.store()
 			audio.play("cut")
+		"speed":
+			var want: String = id.get_slice(":", 1)
+			state.fast = want == "2" if id.contains(":") else not state.fast
+			state.store()
+			audio.play("cut", 1.4 if state.fast else 1.0)
 		"sound":
 			state.muted = not state.muted
 			audio.muted = state.muted
@@ -636,7 +642,10 @@ func _draw_back() -> void:
 func _draw_hud() -> void:
 	var cx: float = view.x / 2.0
 	var y: float = origin.y - 150.0
-	_text("%d. %s" % [state.level - LevelConfig.pack_start(state.level) + 1, state.config()["name"]], Vector2(cx, y - 74.0), 36, muted_ink)
+	var title: String = "%d. %s" % [state.level - LevelConfig.pack_start(state.level) + 1, state.config()["name"]]
+	_text(title + ("  x2" if state.speed == 2 and mode != Mode.MENU else ""), Vector2(cx, y - 74.0), 36, muted_ink)
+	if mode == Mode.WIN or mode == Mode.OVER: # sonraki oyunun hızı
+		_button("speed", "Hız x2" if state.fast else "Hız x1", Rect2(origin.x + Field.SIZE * k - 150.0, y - 114.0, 150, 78), false, state.fast, 1, 30)
 	if mode == Mode.MENU:
 		_coins(state.economy.coins, Vector2(origin.x + Field.SIZE * k - 62.0, y - 74.0), 34, line)
 	_scaled(Vector2(cx, y), 1.0 + 0.22 * sin(bump * PI))
@@ -893,6 +902,7 @@ func _draw_panel() -> void:
 	var target: int = roundi(field.target * 100.0)
 	if mode == Mode.MENU:
 		_button("start", "Başla", main_button, true)
+		_speed_choice(mid)
 		_text("Hedef %%%d. Çizgini topa değdirme." % target, Vector2(cx, y + 4.0), 32, line)
 		_row(x, y + 44.0, [["maps", "Haritalar", ""], ["shop", "Mağaza", ""], ["daily", "Günlük", ""]], 1)
 		if state.economy.anything_ready(GameState.today()):
@@ -956,6 +966,18 @@ func _continue_choices(x: float, y: float) -> void:
 	_button("revive", "%d jeton" % price, Rect2(x, y, w, 110), false, enough, 1, 36, "Devam et" if enough else "Jetonun yetmiyor: %d" % state.economy.coins)
 	if ad:
 		_button("reward", "Reklam izle", Rect2(x + 310.0, y, 290, 110), false, true, 1, 36, "Devam et")
+
+
+## x1 / x2 seçimi ve seçilen haritanın riski.
+func _speed_choice(mid: Vector2) -> void:
+	_button("speed:1", "x1 Normal", Rect2(mid.x - 290.0, mid.y + 84.0, 280, 110), false, not state.fast, 1, 34, "Jeton 1 kat")
+	_button("speed:2", "x2 Hızlı", Rect2(mid.x + 10.0, mid.y + 84.0, 280, 110), false, state.fast, 1, 34, "Jeton 2 kat")
+	var risk: int = LevelConfig.risk(state.config(), state.fast)
+	var tone: Color = LIME if risk == 1 else GOLD if risk == 2 else BACK if risk == 3 else RED
+	_panel(Rect2(mid.x - 290.0, mid.y + 208.0, 580, 78), Color(bg, 0.85), Color.TRANSPARENT, 26, false)
+	_text("Risk: %s" % RISKS[risk - 1], Vector2(mid.x - 110.0, mid.y + 247.0), 34, tone)
+	for i: int in 5:
+		draw_circle(Vector2(mid.x + 90.0 + i * 42.0, mid.y + 247.0), 14.0, tone if i < risk else high)
 
 
 func _next_label() -> String:

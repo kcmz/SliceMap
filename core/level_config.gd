@@ -56,6 +56,14 @@ static func rocks(m: Dictionary) -> Array[Rect2]:
 	return out
 
 
+## Oyuncuya gösterilen risk, 1-5: topların sayısı, hızı ve türü, kayalar; x2 hız iki basamak ekler.
+static func risk(m: Dictionary, fast: bool) -> int:
+	var r: float = 0.12 * m.get("rocks", []).size()
+	for b: Array in m["balls"]:
+		r += b[2] / 215.0 * (1.3 if b.size() > 3 else 1.0)
+	return (1 if r < 1.25 else 2 if r < 1.9 else 3) + (2 if fast else 0)
+
+
 static func stars_for(m: Dictionary, time: float) -> int:
 	if time <= m["stars"][0]:
 		return 3
