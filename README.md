@@ -10,6 +10,7 @@ Ok kenarda gezer, dokununca içeri dönüp alanı keser. Topa değmeden tarlanı
 | `core/game_state.gd` | Süre, kombo, devam hakkı, kayıt |
 | `core/level_config.gd`, `data/levels.json` | Haritalar: şekil, hedef, süre, hız, yıldız eşikleri, kilit |
 | `core/economy.gd`, `data/shop.json` | Jeton, mağaza, günlük ödül, görevler |
+| `core/word_game.gd`, `data/words.json` | Kelime oyunu: her galibiyet bir harf, beş harf 30 saniyelik bir oyun |
 | `core/progress.gd` | Rekorlar ve yıldızlar |
 | `services/ad_manager.gd` | Reklam kuralları (sıklık, ödül türleri) |
 | `services/iap.gd` | Satın alma arayüzü |
@@ -52,3 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/kcmz/SliceMap/main/yayinla.sh | bas
 ## Android ve iOS
 
 Henüz bağlanmadı. AdMob ve UMP rızası `services/platform.gd`, Google Play Billing ve StoreKit `services/iap.gd` içine gelir; reklam ve ekonomi kuralları değişmez.
+
+## Kelime listesi
+
+`data/words.json` içindeki geçerli kelimeler [dictionary-tr](https://www.npmjs.com/package/dictionary-tr) (MIT) sözlüğünden süzüldü. Gizli kelimeler ve ipuçları elle seçildi.

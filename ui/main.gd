@@ -1,7 +1,7 @@
 extends DrawKit
 ## Ekranlar, dokunma ve oyunun akışı. Kurallar core/, reklam ve ses services/ içinde.
 
-enum Mode { MENU, MAPS, SHOP, DAILY, PLAY, PAUSE, DEAD, WIN, OVER, WAIT }
+enum Mode { MENU, MAPS, SHOP, DAILY, PLAY, PAUSE, DEAD, WIN, OVER, WAIT, WORD }
 
 const DEAD_TIME: float = 0.8
 const PAGE: int = 15
@@ -19,6 +19,9 @@ var page: int = 0
 var tab: int = 0
 var picked: String = ""      # mağazada seçilen ürün
 var doubled: bool = false
+var after_word: Callable     # kelime oyunundan sonra nereye
+var word_note: String = ""   # son denemenin karşılığı
+var word_shake: float = 0.0
 var account_on: bool = false
 var account_name: String = ""
 var banner_on: bool = false
@@ -84,6 +87,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if mode == Mode.PLAY and not ads.running:
 			_set_mode(Mode.PAUSE)
+		elif mode == Mode.WORD:
+			state.words.pause()
 
 
 ## Android geri tuşu ve klavyede Esc.
@@ -96,6 +101,11 @@ func _back() -> void:
 			if OS.has_feature("android"):
 				get_tree().quit()
 		Mode.DEAD, Mode.WAIT: pass
+		Mode.WORD:
+			if state.words.phase == WordGame.Phase.RUN:
+				state.words.pause()
+			else:
+				_action("menu")
 		_: _action("menu")
 
 
@@ -194,6 +204,34 @@ func _next_level() -> void:
 	_play()
 
 
+## Beş harf toplandıysa önce kelime oyunu, sonra after.
+func _open_word(after: Callable) -> void:
+	after_word = after
+	word_note = ""
+	last_tick = 0
+	state.words.open(rng)
+	audio.play("star", 1.2)
+	_set_mode(Mode.WORD)
+
+
+func _word_submit() -> void:
+	var r: String = state.submit_word()
+	word_note = {"short": "En az 3 harf seç", "unknown": "Bu kelime listede yok", "used": "Bunu zaten buldun", "small": "Beş harfin hepsini kullan"}.get(r, "")
+	match r:
+		"ok":
+			audio.play("star", 1.0 + 0.15 * state.words.found.size())
+			_burst(Vector2(view.x / 2.0, view.y / 2.0 - 100.0), 14, 260.0)
+		"win":
+			mode_time = 0.0
+			audio.play("win")
+			_confetti(60)
+			platform.save(state.cloud_json())
+		"": pass
+		_:
+			word_shake = 1.0
+			audio.play("bounce", 0.7)
+
+
 func _to(m: int) -> void:
 	if m == Mode.MENU:
 		_prepare()
@@ -248,7 +286,10 @@ func _action(id: String) -> void:
 	if mode_time < 0.6 and (mode == Mode.WIN or mode == Mode.OVER):
 		return # son dokunuş yanlışlıkla düğmeye basmasın
 	pressed[id] = 1.0
-	var summary: bool = mode == Mode.WIN or mode == Mode.OVER
+	var word_over: bool = mode == Mode.WORD and state.words.phase == WordGame.Phase.END
+	if word_over and mode_time < 0.6:
+		return
+	var summary: bool = mode == Mode.WIN or mode == Mode.OVER or word_over
 	match id.get_slice(":", 0):
 		"control":
 			state.hold = not state.hold
@@ -260,11 +301,37 @@ func _action(id: String) -> void:
 			state.store()
 			audio.play("cut")
 		"start":
-			if summary:
+			if state.words.ready():
+				_open_word(_play)
+			elif summary:
 				_leave(_play)
 			else:
 				_play()
-		"next": _leave(_next_level)
+		"next":
+			if state.words.ready():
+				_open_word(_next_level)
+			else:
+				_leave(_next_level)
+		"word":
+			state.words.begin()
+			state.store()
+			platform.save(state.cloud_json())
+			audio.play("cut", 1.3)
+		"letter":
+			var i: int = id.get_slice(":", 1).to_int()
+			if state.words.pick(i):
+				word_note = ""
+				audio.play("cut", 1.0 + 0.1 * state.words.picked.size())
+				if state.words.picked.size() == WordGame.LETTERS:
+					_word_submit()
+		"undo":
+			state.words.undo()
+			audio.play("cut", 0.8)
+		"mix":
+			state.words.mix(rng)
+			audio.play("cut", 1.1)
+		"submit": _word_submit()
+		"word_done": _leave(after_word)
 		"pause":
 			field.retract()
 			_set_mode(Mode.PAUSE)
@@ -379,6 +446,16 @@ func _process(delta: float) -> void:
 		if due > stars_heard:
 			stars_heard = due
 			audio.play("star", 1.0 + 0.12 * due)
+	elif mode == Mode.WORD and not ads.running:
+		var timed_out: bool = state.words.tick(dt)
+		var sec: int = ceili(state.words.left)
+		if timed_out:
+			mode_time = 0.0
+			audio.play("hit")
+		elif state.words.phase == WordGame.Phase.RUN and sec <= 10 and sec != last_tick:
+			last_tick = sec
+			audio.play("tick", 1.0 if sec > 3 else 1.3)
+	word_shake = move_toward(word_shake, 0.0, dt * 3.0)
 	angle = lerp_angle(angle, field.heading().angle(), 1.0 - exp(-22.0 * dt))
 	shown = lerpf(shown, field.progress(), 1.0 - exp(-9.0 * dt))
 	shake = move_toward(shake, 0.0, dt * 45.0)
@@ -508,6 +585,7 @@ func _draw() -> void:
 		Mode.MAPS: _draw_maps()
 		Mode.SHOP: _draw_shop()
 		Mode.DAILY: _draw_daily()
+		Mode.WORD: _draw_word()
 		_: _draw_game()
 	for i: int in ParticlePool.SIZE:
 		if pool.life[i] > 0.0 and pool.falling[i] == 1:
@@ -823,7 +901,8 @@ func _draw_panel() -> void:
 			_text(("Yeni rekor: %.1f sn" if state.new_best else "%.1f sn") % state.time, mid + Vector2(0, 186), 36, Color(line, fade))
 			var goal: Array = state.config()["stars"]
 			_text("3 yıldız %d sn, 2 yıldız %d sn" % [goal[0], goal[1]], mid + Vector2(0, 240), 30, Color(muted_ink, fade))
-			_button("next", "Başa dön" if state.level == LevelConfig.LIST.size() - 1 else "Sonraki harita", main_button, true)
+			_letter_row(mid + Vector2(0, 284), 44.0)
+			_button("next", "Kelime oyunu" if state.words.ready() else "Başa dön" if state.level == LevelConfig.LIST.size() - 1 else "Sonraki harita", main_button, true)
 			var low: float = _offer("double", "Reklam izle, jeton 2 katı", x, y + 24.0) if not doubled else y + 24.0
 			_button("start", "Tekrar", Rect2(x, low, 290, 110), false, false, 1)
 			_button("menu", "Menü", Rect2(x + 310.0, low, 290, 110), false, false, 2)
@@ -855,6 +934,90 @@ func _continue_choices(x: float, y: float) -> void:
 	_button("revive", "%d jeton" % price, Rect2(x, y, w, 110), false, enough, 1, 36, "Devam et" if enough else "Jetonun yetmiyor: %d" % state.economy.coins)
 	if ad:
 		_button("reward", "Reklam izle", Rect2(x + 310.0, y, 290, 110), false, true, 1, 36, "Devam et")
+
+
+## Toplanan harfler; yeni gelen zıplayarak belirir.
+func _letter_row(c: Vector2, s: float) -> void:
+	var have: String = state.words.letters()
+	for i: int in WordGame.LETTERS:
+		var at: Vector2 = c + Vector2((i - 2) * (s + 10.0), 0)
+		var z: float = _pop(mode_time - 0.9, 0.35) if i == have.length() - 1 else 1.0
+		draw_rect(Rect2(at - Vector2(s, s) / 2.0, Vector2(s, s)), high, false, 3.0)
+		if i < have.length() and z > 0.05:
+			_tile(have[i], at, s * z)
+
+
+func _tile(letter: String, c: Vector2, s: float) -> void:
+	_panel(Rect2(c - Vector2(s, s) / 2.0, Vector2(s, s)), GOLD, Color.TRANSPARENT, int(s * 0.22), s > 60.0)
+	_text(letter, c, maxi(1, int(s * 0.62)), Color("180e28"))
+
+
+func _draw_word() -> void:
+	var w: WordGame = state.words
+	var cx: float = view.x / 2.0
+	var x: float = cx - 326.0
+	var y: float = maxf(70.0, view.y / 2.0 - 500.0)
+	var rule: String = ["Gizli kelimeyi bul", "%d kelime üret" % WordGame.NEED, "Gizli kelimeyi bul ya da %d kelime üret" % WordGame.NEED][w.kind]
+	match w.phase:
+		WordGame.Phase.INTRO:
+			_text("Kelime oyunu", Vector2(cx, y), 60, line)
+			_text("5 harfi topladın!", Vector2(cx, y + 90.0), 38, LIME)
+			for i: int in w.tiles.size():
+				var z: float = _pop(mode_time - 0.1 * i, 0.35)
+				if z > 0.05:
+					_tile(w.tiles[i], Vector2(cx + (i - 2) * 130.0, y + 230.0), 116.0 * z)
+			_text(rule, Vector2(cx, y + 390.0), 38, line)
+			_text("%d saniyen var" % int(WordGame.TIME), Vector2(cx, y + 450.0), 34, muted_ink)
+			_text("Ödül %d jeton, kalan her saniye için 1 jeton daha" % WordGame.REWARD, Vector2(cx, y + 500.0), 28, muted_ink)
+			_button("word", "Başla", Rect2(cx - 190.0, y + 580.0, 380, 130), true)
+			_button("menu", "Menü", Rect2(cx - 145.0, y + 740.0, 290, 110), false, false, 1)
+		WordGame.Phase.PAUSE:
+			_text("Duraklatıldı", Vector2(cx, y), 60, line)
+			_text("Harfler sen dönene kadar gizli", Vector2(cx, y + 90.0), 34, muted_ink)
+			_button("word", "Devam et", Rect2(cx - 190.0, y + 380.0, 380, 130), true)
+			_button("menu", "Menü", Rect2(cx - 145.0, y + 540.0, 290, 110), false, false, 1)
+		WordGame.Phase.RUN:
+			var hurry: bool = w.left <= 10.0
+			_text("%d" % ceili(w.left), Vector2(cx, y), 72, RED if hurry else line)
+			_panel(Rect2(x, y + 56.0, 652, 18), panel, Color.TRANSPARENT)
+			_panel(Rect2(x, y + 56.0, maxf(18.0, 652.0 * w.left / WordGame.TIME), 18), RED if hurry else LIME, Color.TRANSPARENT)
+			_text(rule, Vector2(cx, y + 130.0), 36, line)
+			if w.kind != WordGame.Kind.MAKE:
+				_text("İpucu: %s" % w.puzzle["clue"], Vector2(cx, y + 182.0), 30, GOLD)
+			var dx: float = sin(word_shake * 30.0) * 14.0 * word_shake
+			for i: int in WordGame.LETTERS:
+				var c: Vector2 = Vector2(cx + (i - 2) * 130.0 + dx, y + 290.0)
+				_panel(Rect2(c - Vector2(58, 58), Vector2(116, 116)), panel, high)
+				if i < w.picked.size():
+					_tile(w.tiles[w.picked[i]], c, 104.0)
+			_text(word_note, Vector2(cx, y + 385.0), 30, RED)
+			for i: int in w.tiles.size():
+				var r: Rect2 = Rect2(cx + (i - 2) * 130.0 - 60.0, y + 430.0, 120, 120)
+				if w.picked.has(i):
+					_panel(r, Color(high, 0.35), Color.TRANSPARENT)
+				else:
+					_button("letter:%d" % i, w.tiles[i], r, false, false, i, 68)
+			_button("mix", "Karıştır", Rect2(x, y + 580.0, 208, 110), false, false, 1, 34)
+			_button("undo", "Sil", Rect2(x + 222.0, y + 580.0, 208, 110), false, false, 1, 34)
+			_button("submit", "Onayla", Rect2(x + 444.0, y + 580.0, 208, 110), true, false, 1, 34)
+			if w.kind != WordGame.Kind.FIND:
+				_text("Üretilen kelime: %d / %d" % [w.found.size(), WordGame.NEED], Vector2(cx, y + 750.0), 34, muted_ink)
+				_text("  ".join(w.found), Vector2(cx, y + 805.0), 40, LIME)
+		WordGame.Phase.END:
+			_text("Harika!" if w.won else "Süre bitti", Vector2(cx, y), 72, LIME if w.won else RED)
+			_text("Gizli kelime", Vector2(cx, y + 110.0), 34, muted_ink)
+			for i: int in WordGame.LETTERS:
+				var z: float = _pop(mode_time - 0.1 * i, 0.35)
+				if z > 0.05:
+					_tile(str(w.puzzle["word"])[i], Vector2(cx + (i - 2) * 130.0, y + 220.0), 116.0 * z)
+			if not w.found.is_empty():
+				_text("Bulduğun: %s" % ", ".join(w.found), Vector2(cx, y + 345.0), 34, line)
+			if w.won:
+				_coins(w.coins, Vector2(cx, y + 440.0), 64, GOLD)
+			else:
+				_text("5 oyun daha kazan, yeni harflerle dene", Vector2(cx, y + 440.0), 32, muted_ink)
+			_button("word_done", "Devam", Rect2(cx - 190.0, y + 530.0, 380, 130), true)
+			_button("menu", "Menü", Rect2(cx - 145.0, y + 690.0, 290, 110), false, false, 1)
 
 
 func _row(x: float, y: float, items: Array, order: int) -> void:

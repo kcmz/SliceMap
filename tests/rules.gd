@@ -17,6 +17,17 @@ func fresh(level: int = 0) -> GameState:
 	s.start(r)
 	return s
 
+func rng_of(n: int) -> RandomNumberGenerator:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = n
+	return r
+
+func spell(s: GameState, word: String) -> void:
+	for c: String in word:
+		for i: int in s.words.tiles.size():
+			if s.words.tiles[i] == c and s.words.pick(i):
+				break
+
 func win(s: GameState, at: float) -> void:
 	s.field.balls[0]["pos"] = Vector2(30, 300)
 	s.field.balls[0]["vel"] = Vector2.ZERO
@@ -127,6 +138,68 @@ func _init() -> void:
 	for bad: String in ["", "[]", "{\"economy\":5}", "{\"progress\":{\"stars\":{\"kare\":\"x\"}},\"economy\":{\"earned\":\"a\",\"owned\":[1]}}"]:
 		r2.merge_cloud(bad)
 	ok(r2.economy.coins == 200 and r2.progress.stars["kare"] == 3, "bozuk bulut kaydı zarar vermez")
+	# Kelime oyunu verisi
+	var seen: Dictionary = {}
+	for w: Dictionary in WordGame.SETS:
+		seen[w["word"]] = true
+		var fits: bool = true
+		for v: String in w["valid"]:
+			var bag: String = w["mix"]
+			for c: String in v:
+				fits = fits and bag.contains(c)
+				bag = bag.erase(maxi(0, bag.find(c)))
+		ok(fits and (w["valid"] as Array).has(w["word"]) and not (w["valid"] as Array).has(w["mix"]) and w["clue"] != "" and w["valid"].size() >= 8, "kelime takımı " + w["word"])
+	ok(seen.size() == 40, "40 ayrı gizli kelime")
+	# Kelime oyunu
+	s = fresh()
+	for i: int in 5:
+		ok(not s.words.ready() and s.words.letters().length() == i, "%d harf" % i)
+		s.start(rng_of(1))
+		win(s, 1.0)
+	ok(s.words.ready() and s.words.letters() == "MKEAL", "5 galibiyet 5 harf")
+	s.words.open(rng_of(1))
+	s.words.kind = WordGame.Kind.FIND
+	ok(not s.words.pick(0) and not s.words.tick(99.0), "başlamadan süre işlemez")
+	s.words.begin()
+	ok(s.words.got == 0 and s.words.index == 1, "harfler başlarken harcanır")
+	spell(s, "KA")
+	ok(s.submit_word() == "short", "kısa kelime")
+	s.words.picked.clear()
+	spell(s, "KALE")
+	ok(s.submit_word() == "small", "gizli kelime beş harfli")
+	spell(s, "MKEAL")
+	ok(not s.words.pick(0) and s.submit_word() == "unknown", "listede olmayan")
+	s.words.pause()
+	ok(not s.words.tick(99.0), "duraklayınca süre durur")
+	s.words.begin()
+	ok(s.words.got == 0 and s.words.index == 1 and not s.words.tick(10.0), "devam yeni harf harcamaz")
+	var before: int = s.economy.coins
+	spell(s, "KALEM")
+	ok(s.submit_word() == "win" and s.economy.coins == before + 70 and s.submit_word() == "" and s.economy.coins == before + 70, "gizli kelime 50 + 20 jeton, bir kez")
+	for kind: int in [WordGame.Kind.MAKE, WordGame.Kind.BOTH]:
+		s.words.index = 0
+		s.words.open(rng_of(1))
+		s.words.kind = kind
+		s.words.begin()
+		spell(s, "KALE")
+		ok(s.submit_word() == "ok", "kelime üretildi")
+		spell(s, "KALE")
+		ok(s.submit_word() == "used", "aynı kelime sayılmaz")
+		spell(s, "ELMA")
+		s.submit_word()
+		spell(s, "KEL")
+		ok(s.submit_word() == "win", "üç kelime kazandırır")
+	s.words.open(rng_of(1))
+	s.words.begin()
+	ok(s.words.tick(31.0) and not s.words.won and s.words.coins == 0 and not s.words.pick(0), "süre bitince jeton yok")
+	var fw: GameState = fresh()
+	fw.merge_cloud(s.cloud_json())
+	ok(fw.words.total == 5 and fw.words.index == s.words.index, "harfler buluttan gelir")
+	fw.words.add_letter()
+	fw.merge_cloud(s.cloud_json())
+	ok(fw.words.got == 1 and fw.words.total == 6, "eski kayıt yeni harfi silmez")
+	fw.merge_cloud("{\"words\":{\"total\":99,\"index\":-3,\"got\":77}}")
+	ok(fw.words.index == 37 and fw.words.got == 5, "bozuk harf kaydı sınırlanır")
 	# Reklam sıklığı
 	var a: AdManager = AdManager.new()
 	for i: int in 3:

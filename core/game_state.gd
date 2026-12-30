@@ -10,6 +10,7 @@ const EXTRA_TIME: float = 20.0
 
 var progress: Progress = Progress.new()
 var economy: Economy = Economy.new()
+var words: WordGame = WordGame.new()
 var level: int = 0
 var hold: bool = false
 var muted: bool = false
@@ -93,6 +94,7 @@ func _win() -> void:
 	new_best = progress.win(config()["id"], time, won_stars)
 	won_coins = Economy.win_coins(won_stars, first, best_combo)
 	economy.add(won_coins)
+	words.add_letter()
 	var day: int = today()
 	economy.count(day, "win")
 	if field.lives == 3 and not revived:
@@ -131,10 +133,19 @@ func double_coins() -> void:
 	store()
 
 
+## Kelime oyununda seçilen harfleri dener; kazandırırsa jetonu ekler.
+func submit_word() -> String:
+	var r: String = words.submit()
+	if r == "win":
+		economy.add(words.coins)
+		store()
+	return r
+
+
 # --- kayıt ---
 
 func cloud_json() -> String:
-	return JSON.stringify({"v": 2, "progress": progress.to_dict(), "economy": economy.to_dict()})
+	return JSON.stringify({"v": 2, "progress": progress.to_dict(), "economy": economy.to_dict(), "words": words.to_dict()})
 
 
 func merge_cloud(json: String) -> void:
@@ -144,6 +155,8 @@ func merge_cloud(json: String) -> void:
 			progress.merge(d["progress"])
 		if d.get("economy") is Dictionary:
 			economy.merge(d["economy"])
+		if d.get("words") is Dictionary:
+			words.merge(d["words"])
 
 
 func store(path: String = SAVE) -> void:
