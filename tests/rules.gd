@@ -48,6 +48,18 @@ func _init() -> void:
 	s.field.lives = 0
 	s.revive()
 	ok(not s.lost() and s.field.lives == 1, "devam can verir")
+	# Jetonla devam
+	s = fresh()
+	s.economy.add(160)
+	ok(not s.buy_revive() and s.economy.coins == 160, "oyun sürerken jeton gitmez")
+	s.field.lives = 0
+	ok(s.revive_price() == 50 and s.buy_revive() and s.economy.coins == 110 and s.field.lives == 1 and s.revived, "50 jetonla devam")
+	s.field.lives = 0
+	ok(s.revive_price() == 100 and s.buy_revive() and s.economy.coins == 10, "ikinci devam 100 jeton")
+	s.field.lives = 0
+	ok(not s.buy_revive() and s.economy.coins == 10 and s.lost(), "jeton yetmezse devam yok")
+	s.start(RandomNumberGenerator.new())
+	ok(s.revive_price() == 50, "yeni oyunda fiyat başa döner")
 	for c: Array in [[1.0, 3], [20.0, 2], [40.0, 1]]:
 		s = fresh()
 		win(s, c[0])

@@ -5,6 +5,7 @@ extends RefCounted
 const SAVE: String = "user://slicemap.json"
 const OLD_SAVE: String = "user://prototip.cfg"
 const COMBO_GAP: float = 4.0  # iki kapatma arası bundan kısaysa kombo sürer
+const REVIVE_PRICE: int = 50
 const EXTRA_TIME: float = 20.0
 
 var progress: Progress = Progress.new()
@@ -21,6 +22,8 @@ var combo: int = 0
 var best_combo: int = 0
 var combo_left: float = 0.0
 var revived: bool = false
+var ad_used: bool = false # reklamla devam oyunda bir kez
+var bought_lives: int = 0  # jetonla devam sayısı, her seferinde fiyat ikiye katlanır
 var won_stars: int = 0
 var won_coins: int = 0
 var new_best: bool = false
@@ -42,6 +45,8 @@ func start(rng: RandomNumberGenerator) -> void:
 	best_combo = 0
 	combo_left = 0.0
 	revived = false
+	ad_used = false
+	bought_lives = 0
 	won_stars = 0
 	won_coins = 0
 	new_best = false
@@ -103,6 +108,20 @@ func revive() -> void:
 	field.lives = maxi(1, field.lives)
 	field.events.clear()
 	limit = maxf(limit, time + EXTRA_TIME)
+
+
+func revive_price() -> int:
+	return REVIVE_PRICE << bought_lives
+
+
+## Jetonla devam. Yetmiyorsa hiçbir şey değişmez.
+func buy_revive() -> bool:
+	if not lost() or not economy.spend(revive_price()):
+		return false
+	bought_lives += 1
+	revive()
+	store()
+	return true
 
 
 ## Ödüllü reklamla bölüm sonu jetonunu ikiye katlar.

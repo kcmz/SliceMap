@@ -116,6 +116,7 @@ func _on_rewarded(purpose: String) -> void:
 	match purpose:
 		"revive":
 			if mode == Mode.OVER:
+				state.ad_used = true
 				state.revive()
 				_set_mode(Mode.PLAY)
 				audio.play("win", 1.2)
@@ -275,6 +276,15 @@ func _action(id: String) -> void:
 			else:
 				_to(Mode.MENU)
 		"reward": ads.show_reward()
+		"revive":
+			if mode != Mode.OVER or ads.running:
+				return
+			if state.buy_revive():
+				platform.save(state.cloud_json())
+				_set_mode(Mode.PLAY)
+				audio.play("win", 1.2)
+			else:
+				audio.play("bounce", 0.7)
 		"account":
 			audio.play("cut", 0.9)
 			platform.open_account()
@@ -360,7 +370,7 @@ func _process(delta: float) -> void:
 		if state.lost():
 			ads.round_ended()
 			_set_mode(Mode.OVER)
-			if not state.revived:
+			if not state.ad_used:
 				ads.offer("revive")
 		else:
 			_set_mode(Mode.PLAY)
@@ -821,7 +831,8 @@ func _draw_panel() -> void:
 			_text("Süre bitti" if field.lives > 0 else "Canların bitti", mid - Vector2(0, 170), 68, Color(RED, fade))
 			_text("%%%d kapattın, hedef %%%d" % [roundi(field.progress() * 100.0), target], mid + Vector2(0, 130), 38, Color(line, fade))
 			_button("start", "Tekrar oyna", main_button, true)
-			var low: float = _offer("revive", "Reklam izle, devam et", x, y + 24.0) if not state.revived else y + 24.0
+			_continue_choices(x, y + 24.0)
+			var low: float = y + 150.0
 			_button("maps", "Haritalar", Rect2(x, low, 290, 110), false, false, 2)
 			_button("menu", "Menü", Rect2(x + 310.0, low, 290, 110), false, false, 2)
 
@@ -831,11 +842,19 @@ func _offer(purpose: String, label: String, x: float, y: float) -> float:
 	if not ads.can_show(purpose):
 		return y
 	_button("reward", label, Rect2(x, y, 600, 110), false, true, 1)
-	if purpose == "revive":
-		_heart(Vector2(x + 62.0, y + 55.0), 20.0, HEART)
-	else:
-		_coin(Vector2(x + 62.0, y + 55.0), 20.0)
+	_coin(Vector2(x + 62.0, y + 55.0), 20.0)
 	return y + 126.0
+
+
+## Canlar ya da süre bitince: jetonla devam, hazırsa reklamla devam.
+func _continue_choices(x: float, y: float) -> void:
+	var ad: bool = not state.ad_used and ads.can_show("revive")
+	var w: float = 290.0 if ad else 600.0
+	var price: int = state.revive_price()
+	var enough: bool = state.economy.coins >= price
+	_button("revive", "%d jeton" % price, Rect2(x, y, w, 110), false, enough, 1, 36, "Devam et" if enough else "Jetonun yetmiyor: %d" % state.economy.coins)
+	if ad:
+		_button("reward", "Reklam izle", Rect2(x + 310.0, y, 290, 110), false, true, 1, 36, "Devam et")
 
 
 func _row(x: float, y: float, items: Array, order: int) -> void:

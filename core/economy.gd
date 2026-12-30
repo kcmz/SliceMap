@@ -31,6 +31,13 @@ func add(n: int) -> void:
 	earned += n
 
 
+func spend(n: int) -> bool:
+	if n < 0 or coins < n:
+		return false
+	coins -= n
+	return true
+
+
 ## Kazanılan oyunun jetonu. İlk kez kazanılan harita iki kat verir.
 static func win_coins(star: int, first: bool, best_combo: int) -> int:
 	return (10 + 5 * star) * (2 if first else 1) + 2 * maxi(0, best_combo - 1)
