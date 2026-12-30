@@ -202,6 +202,7 @@ func _init() -> void:
 	var before: int = s.economy.coins
 	spell(s, "KALEM")
 	ok(s.submit_word() == "win" and s.economy.coins == before + 70 and s.submit_word() == "" and s.economy.coins == before + 70, "gizli kelime 50 + 20 jeton, bir kez")
+	ok(s.words.missed() == 10, "geçen 10 saniye 10 jeton kaçırır")
 	for kind: int in [WordGame.Kind.MAKE, WordGame.Kind.BOTH]:
 		s.words.index = 0
 		s.words.open(rng_of(1))
@@ -218,6 +219,7 @@ func _init() -> void:
 	s.words.open(rng_of(1))
 	s.words.begin()
 	ok(s.words.tick(31.0) and not s.words.won and s.words.coins == 0 and not s.words.pick(0), "süre bitince jeton yok")
+	ok(s.words.missed() == 80, "süre bitince bütün ödül kaçar")
 	var fw: GameState = fresh()
 	fw.merge_cloud(s.cloud_json())
 	ok(fw.words.total == 5 and fw.words.index == s.words.index, "harfler buluttan gelir")

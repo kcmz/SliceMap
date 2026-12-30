@@ -1030,6 +1030,7 @@ func _draw_word() -> void:
 		WordGame.Phase.RUN:
 			var hurry: bool = w.left <= 10.0
 			_text("%d" % ceili(w.left), Vector2(cx, y), 72, RED if hurry else line)
+			_coins(w.prize(), Vector2(cx + 262.0, y), 38, GOLD)
 			_panel(Rect2(x, y + 56.0, 652, 18), panel, Color.TRANSPARENT)
 			_panel(Rect2(x, y + 56.0, maxf(18.0, 652.0 * w.left / WordGame.TIME), 18), RED if hurry else LIME, Color.TRANSPARENT)
 			_text(rule, Vector2(cx, y + 130.0), 36, line)
@@ -1063,12 +1064,14 @@ func _draw_word() -> void:
 					_tile(str(w.puzzle["word"])[i], Vector2(cx + (i - 2) * 130.0, y + 220.0), 116.0 * z)
 			if not w.found.is_empty():
 				_text("Bulduğun: %s" % ", ".join(w.found), Vector2(cx, y + 345.0), 34, line)
-			if w.won:
-				_coins(w.coins, Vector2(cx, y + 440.0), 64, GOLD)
-			else:
-				_text("5 oyun daha kazan, yeni harflerle dene", Vector2(cx, y + 440.0), 32, muted_ink)
-			_button("word_done", "Devam", Rect2(cx - 190.0, y + 530.0, 380, 130), true)
-			_button("menu", "Menü", Rect2(cx - 145.0, y + 690.0, 290, 110), false, false, 1)
+			for side: int in 2:
+				var r: Rect2 = Rect2(x + side * 333.0, y + 395.0, 319, 130)
+				_panel(r, panel, Color.TRANSPARENT, 26, false)
+				_text(["Kazandığın", "Kaçırdığın"][side], r.position + Vector2(159.5, 36), 28, muted_ink)
+				_coins([w.coins, w.missed()][side], r.position + Vector2(159.5, 86), 50, [GOLD, BACK][side])
+			_text("Hemen bulsaydın %d jeton alırdın" % (w.coins + w.missed()) if w.won else "5 oyun daha kazan, yeni harflerle dene", Vector2(cx, y + 565.0), 30, muted_ink)
+			_button("word_done", "Devam", Rect2(cx - 190.0, y + 610.0, 380, 130), true)
+			_button("menu", "Menü", Rect2(cx - 145.0, y + 760.0, 290, 110), false, false, 1)
 
 
 func _row(x: float, y: float, items: Array, order: int) -> void:

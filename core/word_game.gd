@@ -96,6 +96,16 @@ func pick(i: int) -> bool:
 	return true
 
 
+## Şu an kazanılsa verilecek jeton; süre başında en yüksektir.
+func prize() -> int:
+	return REWARD + int(left)
+
+
+## Sonuçta kaçan jeton: en yüksek ödülle alınan arasındaki fark.
+func missed() -> int:
+	return REWARD + int(TIME) - coins
+
+
 func undo() -> void:
 	picked.pop_back()
 
@@ -127,7 +137,7 @@ func submit() -> String:
 	# Aynı beş harften çıkan başka bir kelime de gizli kelime yerine geçer.
 	if (kind != Kind.MAKE and w.length() == LETTERS) or (kind != Kind.FIND and found.size() >= NEED):
 		won = true
-		coins = REWARD + int(left)
+		coins = prize()
 		phase = Phase.END
 		return "win"
 	return "ok"
