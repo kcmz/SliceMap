@@ -1,0 +1,130 @@
+extends SceneTree
+## Süre, yıldız, kilit, jeton, mağaza, günlük ve reklam kuralları.
+var fails: int = 0
+var checks: int = 0
+
+func ok(c: bool, what: String) -> void:
+	checks += 1
+	if not c:
+		fails += 1
+		print("FAIL ", what)
+
+func fresh(level: int = 0) -> GameState:
+	var s: GameState = GameState.new()
+	s.level = level
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = 1
+	s.start(r)
+	return s
+
+func win(s: GameState, at: float) -> void:
+	s.field.balls[0]["pos"] = Vector2(30, 300)
+	s.field.balls[0]["vel"] = Vector2.ZERO
+	s.field.along = 100.0
+	s.field.start_cut()
+	s.time = at
+	for i: int in 200:
+		if not s.field.won(): s.tick(0.01)
+
+func _init() -> void:
+	# Harita verisi
+	var ids: Dictionary = {}
+	for m: Dictionary in LevelConfig.LIST:
+		ids[m["id"]] = true
+		ok(m["stars"][0] < m["stars"][1] and m["stars"][1] < m["time"], "süre sırası " + m["name"])
+		ok(Field.area_of(LevelConfig.poly(m)) > 0.0 and m["target"] > 0.4 and m["target"] < 0.9, "alan ve hedef " + m["name"])
+		for b: Array in m["balls"]:
+			ok(Field.inside(LevelConfig.poly(m), Vector2(b[0], b[1]) * LevelConfig.U), "top içeride " + m["name"])
+	ok(ids.size() == 30, "30 ayrı harita")
+	# Süre ve yıldız
+	var s: GameState = fresh()
+	s.field.balls[0]["vel"] = Vector2.ZERO
+	s.time = s.limit - 0.05
+	var ev: Array[Dictionary] = s.tick(0.1)
+	ok(s.lost() and ev.any(func(e: Dictionary) -> bool: return e["type"] == "timeout"), "süre bitince kaybedilir")
+	s.revive()
+	ok(not s.lost() and s.time_left() > 19.0 and s.field.lives == 3, "devam süre verir")
+	s = fresh()
+	s.field.lives = 0
+	s.revive()
+	ok(not s.lost() and s.field.lives == 1, "devam can verir")
+	for c: Array in [[1.0, 3], [20.0, 2], [40.0, 1]]:
+		s = fresh()
+		win(s, c[0])
+		ok(s.field.won() and s.won_stars == c[1], "yıldız %s" % str(c))
+	ok(s.won_coins == 30 and s.economy.coins == 30, "ilk kazanma iki kat jeton")
+	s.double_coins()
+	ok(s.won_coins == 60 and s.economy.coins == 60, "reklamla iki kat")
+	s = fresh()
+	s.revive()
+	win(s, 1.0)
+	ok(s.won_stars == 1, "devam edince tek yıldız")
+	# Sırayla açılma
+	ok(s.progress.is_open(0) and s.progress.is_open(1) and not s.progress.is_open(2), "yalnız sıradaki açık")
+	# Kombo
+	s = fresh()
+	s.field.balls[0]["pos"] = Vector2(560, 560)
+	s.field.balls[0]["vel"] = Vector2.ZERO
+	s.field.along = 60.0
+	s.field.start_cut()
+	for i: int in 160: s.tick(0.01)
+	ok(s.combo == 1, "kombo başlar")
+	s.field.side = 0
+	s.field.along = 60.0
+	s.field.start_cut()
+	for i: int in 160: s.tick(0.01)
+	ok(s.combo == 2 and s.best_combo == 2, "kombo artar")
+	for i: int in 420: s.tick(0.01)
+	ok(s.combo == 0, "kombo söner")
+	# Mağaza
+	var e: Economy = Economy.new()
+	ok(not e.buy("arrow", "dart"), "jeton yoksa alınmaz")
+	e.add(130)
+	ok(e.buy("arrow", "dart") and e.coins == 10 and e.current("arrow")["id"] == "dart", "alınır ve takılır")
+	ok(not e.buy("arrow", "dart") and e.coins == 10, "iki kez ödenmez")
+	e.choose("arrow", "ari")
+	ok(e.current("arrow")["id"] == "dart", "alınmamış ürün takılmaz")
+	e.trial["arrow"] = "ari"
+	ok(e.current("arrow")["id"] == "ari" and not e.has("arrow", "ari"), "deneme sahiplik vermez")
+	# Günlük
+	e = Economy.new()
+	ok(e.claim(100) == 20 and e.claim(100) == 0 and e.claim(101) == 30, "seri artar")
+	ok(e.claim(103) == 20, "gün atlayınca başa döner")
+	for d: int in range(104, 110): e.claim(d)
+	ok(e.streak == 7 and e.claim(110) == 20, "yedinci günden sonra başa döner")
+	for d: int in 6:
+		var keys: Dictionary = {}
+		for t: Dictionary in e.tasks(d): keys[t["key"]] = true
+		ok(keys.size() == 3, "üç ayrı görev %d" % d)
+	var t0: Dictionary = e.tasks(0)[0]
+	e.count(0, t0["key"], t0["goal"])
+	ok(e.claim_task(0, t0) == t0["coins"] and e.claim_task(0, t0) == 0, "görev bir kez alınır")
+	ok(e.task_state(1, t0) == 0, "görev ertesi gün sıfırlanır")
+	# Kayıt ve bulut
+	s = fresh()
+	s.economy.add(500)
+	s.economy.buy("frame", "okyanus")
+	s.progress.win("kare", 12.5, 3)
+	s.hold = true
+	s.store("user://test.json")
+	var r2: GameState = GameState.new()
+	r2.restore("user://test.json")
+	ok(r2.hold and r2.economy.coins == 200 and r2.economy.current("frame")["id"] == "okyanus" and r2.progress.stars["kare"] == 3, "kayıt geri gelir")
+	r2.merge_cloud(s.cloud_json())
+	ok(r2.economy.coins == 200, "aynı kayıt iki kez jeton vermez")
+	for bad: String in ["", "[]", "{\"economy\":5}", "{\"progress\":{\"stars\":{\"kare\":\"x\"}},\"economy\":{\"earned\":\"a\",\"owned\":[1]}}"]:
+		r2.merge_cloud(bad)
+	ok(r2.economy.coins == 200 and r2.progress.stars["kare"] == 3, "bozuk bulut kaydı zarar vermez")
+	# Reklam sıklığı
+	var a: AdManager = AdManager.new()
+	for i: int in 3:
+		ok(not a.due(500.0), "%d oyunda reklam yok" % i)
+		a.round_ended()
+	ok(a.due(500.0) and not a.due(60.0), "3 oyun ve 75 saniye")
+	a.last_full = 450.0
+	ok(not a.due(500.0) and a.due(526.0), "son reklamdan sonra bekler")
+	a.no_ads = true
+	ok(not a.due(9999.0), "reklamsız alınınca geçiş reklamı yok")
+	a.free()
+	print("kurallar=%d hata=%d" % [checks, fails])
+	quit(1 if fails > 0 else 0)

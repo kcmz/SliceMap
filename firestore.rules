@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Her oyuncu yalnız kendi kaydını okur, yazar ve siler.
+    match /users/{uid} {
+      function own() { return request.auth != null && request.auth.uid == uid; }
+      allow get, delete: if own();
+      allow create, update: if own()
+        && request.resource.data.keys().hasOnly(['progress', 'updated'])
+        && request.resource.data.progress is string
+        && request.resource.data.progress.size() < 8000
+        && request.resource.data.updated == request.time;
+    }
+  }
+}

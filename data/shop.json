@@ -1,0 +1,22 @@
+{
+  "arrow": [
+    {"id": "ucurtma", "name": "Uçurtma", "price": 0, "shape": "kite", "color": "c4f54a"},
+    {"id": "dart", "name": "Dart", "price": 120, "shape": "dart", "color": "5fd8ff"},
+    {"id": "elmas", "name": "Elmas", "price": 250, "shape": "gem", "color": "ff8ad8"},
+    {"id": "roket", "name": "Roket", "price": 400, "shape": "rocket", "color": "ff9d3d"},
+    {"id": "ari", "name": "Arı", "price": 600, "shape": "bee", "color": "ffd23e"}
+  ],
+  "frame": [
+    {"id": "gece", "name": "Gece tarlası", "price": 0, "bg": "180e28", "panel": "2a1a44", "high": "3b2760", "line": "f3eeff", "crop": "2fae8f"},
+    {"id": "gunbatimi", "name": "Gün batımı", "price": 200, "bg": "2a0f1c", "panel": "4a1a2c", "high": "6b2a3c", "line": "ffd9a8", "crop": "e08a3c"},
+    {"id": "okyanus", "name": "Okyanus", "price": 300, "bg": "06202e", "panel": "0c364a", "high": "17506b", "line": "c9f4ff", "crop": "1f8fc4"},
+    {"id": "kiraz", "name": "Kiraz bahçesi", "price": 400, "bg": "2b1030", "panel": "4a1f4e", "high": "693168", "line": "ffe3f1", "crop": "d9588f"},
+    {"id": "orman", "name": "Orman", "price": 600, "bg": "0d1f14", "panel": "183523", "high": "285038", "line": "fff1c2", "crop": "6aa13a"}
+  ],
+  "effect": [
+    {"id": "kivilcim", "name": "Kıvılcım", "price": 0, "piece": "square", "colors": ["c4f54a", "f3eeff"]},
+    {"id": "yaprak", "name": "Yaprak", "price": 150, "piece": "leaf", "colors": ["6fcf5a", "c4f54a", "ffb13d"]},
+    {"id": "konfeti", "name": "Konfeti", "price": 250, "piece": "strip", "colors": ["ff4f7b", "ffd23e", "5fd8ff", "c4f54a"]},
+    {"id": "yildiz", "name": "Yıldız tozu", "price": 350, "piece": "star", "colors": ["ffd23e", "fff1c2"]}
+  ]
+}

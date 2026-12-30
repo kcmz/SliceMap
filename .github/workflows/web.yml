@@ -1,0 +1,72 @@
+name: Web sürümü
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: godot
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web
+      - name: Godot kur
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p ~/godot "$templates"
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp && mv "/tmp/Godot_v${GODOT_VERSION}-stable_linux.x86_64" ~/godot/godot
+          curl -fsSL -o /tmp/templates.zip "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -jq /tmp/templates.zip 'templates/web_nothreads*' templates/version.txt -d "$templates"
+      - run: echo "$HOME/godot" >> "$GITHUB_PATH"
+      - name: Test
+        run: |
+          godot --headless --path . --import > /dev/null 2>&1 || true
+          godot --headless --path . -s tests/rules.gd
+          godot --headless --path . -s tests/run.gd
+      - name: Derle
+        run: ./build.sh
+      - name: Paketle
+        run: zip -qr slicemap-web.zip build/public firebase.json firestore.rules
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slicemap-web
+          path: slicemap-web.zip
+      - name: Sürüm sayfasına ekle
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" slicemap-web.zip --title "sliceMap $GITHUB_REF_NAME" --generate-notes
+      # Aşağısı yalnız FIREBASE_SERVICE_ACCOUNT gizli anahtarı ve FIREBASE_PROJECT_ID değişkeni tanımlıysa çalışır.
+      - name: Firebase ayarı var mı
+        id: firebase
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: if [ -n "$KEY" ] && [ -n "$PROJECT" ]; then echo "ready=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Firebase'e yayınla
+        if: steps.firebase.outputs.ready == '1'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ github.token }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live

@@ -1,0 +1,2 @@
+Firebase JavaScript SDK 13.5.1, Google LLC, Apache-2.0 (https://github.com/firebase/firebase-js-sdk).
+npm "firebase" paketindeki dosyalar; yalnız birbirlerini çağırdıkları adresler yerel yola çevrildi.

@@ -1,0 +1,152 @@
+class_name GameState
+extends RefCounted
+## Tek oyunun durumu (süre, kombo, devam hakkı) ve kalıcı kayıt. Görüntü bilmez.
+
+const SAVE: String = "user://slicemap.json"
+const OLD_SAVE: String = "user://prototip.cfg"
+const COMBO_GAP: float = 4.0  # iki kapatma arası bundan kısaysa kombo sürer
+const EXTRA_TIME: float = 20.0
+
+var progress: Progress = Progress.new()
+var economy: Economy = Economy.new()
+var level: int = 0
+var hold: bool = false
+var muted: bool = false
+var no_ads: bool = false # yalnız bu cihazda; mağaza "geri yükle" ile yeniden verir
+
+var field: Field
+var time: float = 0.0
+var limit: float = 60.0
+var combo: int = 0
+var best_combo: int = 0
+var combo_left: float = 0.0
+var revived: bool = false
+var won_stars: int = 0
+var won_coins: int = 0
+var new_best: bool = false
+
+
+static func today() -> int:
+	return int(Time.get_unix_time_from_datetime_string(Time.get_date_string_from_system()) / 86400.0)
+
+
+func config() -> Dictionary:
+	return LevelConfig.LIST[level]
+
+
+func start(rng: RandomNumberGenerator) -> void:
+	field = Field.from_map(config(), rng)
+	time = 0.0
+	limit = config()["time"]
+	combo = 0
+	best_combo = 0
+	combo_left = 0.0
+	revived = false
+	won_stars = 0
+	won_coins = 0
+	new_best = false
+
+
+func time_left() -> float:
+	return maxf(0.0, limit - time)
+
+
+func lost() -> bool:
+	return not field.won() and (field.lives <= 0 or time_left() <= 0.0)
+
+
+## Oyunu ilerletir ve görüntünün işleyeceği olayları döndürür.
+func tick(dt: float) -> Array[Dictionary]:
+	time += dt
+	combo_left = maxf(0.0, combo_left - dt)
+	if combo_left <= 0.0:
+		combo = 0
+	field.step(dt)
+	var out: Array[Dictionary] = field.events.duplicate()
+	field.events.clear()
+	for e: Dictionary in out:
+		match e["type"]:
+			"capture":
+				combo += 1
+				combo_left = COMBO_GAP
+				best_combo = maxi(best_combo, combo)
+				economy.count(today(), "capture")
+				economy.count(today(), "combo", combo)
+			"hit":
+				combo = 0
+			"win":
+				_win()
+	if lost() and field.lives > 0:
+		field.cut = Field.Cut.NONE
+		out.append({"type": "timeout"})
+	return out
+
+
+func _win() -> void:
+	won_stars = 1 if revived else LevelConfig.stars_for(config(), time)
+	var first: bool = not progress.stars.has(config()["id"])
+	new_best = progress.win(config()["id"], time, won_stars)
+	won_coins = Economy.win_coins(won_stars, first, best_combo)
+	economy.add(won_coins)
+	var day: int = today()
+	economy.count(day, "win")
+	if field.lives == 3 and not revived:
+		economy.count(day, "flawless")
+	if won_stars == 3:
+		economy.count(day, "star3")
+	store()
+
+
+## Ödüllü reklamla bir kez kaldığı yerden devam.
+func revive() -> void:
+	revived = true
+	field.lives = maxi(1, field.lives)
+	field.events.clear()
+	limit = maxf(limit, time + EXTRA_TIME)
+
+
+## Ödüllü reklamla bölüm sonu jetonunu ikiye katlar.
+func double_coins() -> void:
+	economy.add(won_coins)
+	won_coins *= 2
+	store()
+
+
+# --- kayıt ---
+
+func cloud_json() -> String:
+	return JSON.stringify({"v": 2, "progress": progress.to_dict(), "economy": economy.to_dict()})
+
+
+func merge_cloud(json: String) -> void:
+	var d: Variant = JSON.parse_string(json) if json != "" else null
+	if d is Dictionary:
+		if d.get("progress") is Dictionary:
+			progress.merge(d["progress"])
+		if d.get("economy") is Dictionary:
+			economy.merge(d["economy"])
+
+
+func store(path: String = SAVE) -> void:
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"level": level, "hold": hold, "muted": muted, "no_ads": no_ads, "cloud": cloud_json()}))
+
+
+func restore(path: String = SAVE) -> void:
+	if FileAccess.file_exists(path):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if d is Dictionary:
+			hold = d.get("hold") == true
+			muted = d.get("muted") == true
+			no_ads = d.get("no_ads") == true
+			level = Economy._num(d, "level")
+			merge_cloud(str(d.get("cloud", "")))
+	else:
+		var old: ConfigFile = ConfigFile.new() # ilk prototiplerin kaydı
+		if old.load(OLD_SAVE) == OK:
+			hold = old.get_value("p", "hold", false)
+			progress.merge({"bests": old.get_value("p", "bests", {})})
+	level = clampi(level, 0, LevelConfig.LIST.size() - 1)
+	while not progress.is_open(level):
+		level -= 1
