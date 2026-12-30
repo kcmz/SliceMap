@@ -5,6 +5,8 @@ extends Node2D
 const LIME: Color = Color("c4f54a")
 const RED: Color = Color("ff5d3d")
 const HEART: Color = Color("ff4f7b")
+## Geri dönen düğmeler hep bu renktedir.
+const BACK: Color = Color("ffa23d")
 const GOLD: Color = Color("ffd23e")
 const PIECES: Array[String] = ["square", "leaf", "strip", "star"]
 
@@ -65,8 +67,9 @@ func _button(id: String, label: String, r: Rect2, on: bool, chosen: bool = false
 	if id == "start":
 		z *= 1.0 + 0.025 * sin(clock * 3.2)
 	_scaled(r.get_center(), z)
-	_panel(r, LIME if on else high, LIME if chosen else Color.TRANSPARENT)
-	var ink: Color = Color("180e28") if on else line
+	var back: bool = id == "menu"
+	_panel(r, LIME if on else (BACK if back else high), LIME if chosen else Color.TRANSPARENT)
+	var ink: Color = Color("180e28") if on or back else line
 	if caption == "":
 		_text(label, r.get_center(), size, ink)
 	else:

@@ -30,6 +30,7 @@ button{min-height:50px;padding:0 18px;border:0;border-radius:16px;background:#3b
 button.ana{background:#c4f54a;color:#180e28}
 button.google{width:100%;background:#fff;color:#1f1f1f;margin-bottom:14px}
 button.link{background:none;min-height:44px;color:#c4f54a;font-weight:500}
+button.geri{background:#ffa23d;color:#180e28}
 button.sil{background:#ff5d3d;color:#180e28}
 button:disabled{opacity:.6}
 :focus-visible{outline:3px solid #c4f54a;outline-offset:2px}
@@ -61,10 +62,10 @@ $GODOT_HEAD_INCLUDE
 <button type="button" class="link" id="h-sil">Hesabımı sil</button>
 <div id="h-sil-kutu" hidden><p>Hesabın ve buluttaki kayıtların kalıcı olarak silinir.</p>
 <input id="h-onay" type="password" autocomplete="current-password" placeholder="Parolan" aria-label="Parolan">
-<button type="button" class="sil" id="h-evet-sil">Evet, sil</button><button type="button" id="h-vazgec">Vazgeç</button></div>
+<button type="button" class="sil" id="h-evet-sil">Evet, sil</button><button type="button" class="geri" id="h-vazgec">Vazgeç</button></div>
 </div>
 <div id="h-mesaj" role="status"></div>
-<button type="button" id="h-kapat">Kapat</button> <a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik</a>
+<button type="button" class="geri" id="h-kapat">Kapat</button> <a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik</a>
 </dialog>
 <div id="banner" hidden></div>
 <div id="reklam" hidden><h2>Deneme reklamı</h2><div id="r-metin"></div><button id="r-kapat" class="ana">3 saniye</button></div>
