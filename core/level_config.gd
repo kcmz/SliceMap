@@ -6,6 +6,7 @@ extends RefCounted
 ##   rocks   [x, y, genişlik, yükseklik]
 ##   target  kapatılacak oran;  time  süre sınırı (sn)
 ##   stars   [üç yıldız süresi, iki yıldız süresi] (sn)
+##   pack    kategori adı; yoksa "Basit"
 ##   unlock  "free" hep açık, "previous" önceki harita kazanılınca açılır
 
 const U: float = 50.0
@@ -16,6 +17,27 @@ static func _read() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for m: Dictionary in (load("res://data/levels.json") as JSON).data:
 		out.append(m)
+	return out
+
+
+static func pack(i: int) -> String:
+	return LIST[i].get("pack", "Basit")
+
+
+## Kategorinin ilk haritası.
+static func pack_start(i: int) -> int:
+	while i > 0 and pack(i - 1) == pack(i):
+		i -= 1
+	return i
+
+
+## Harita ekranının sayfaları: [ilk, adet]. Sayfada tek kategori durur.
+static func pages(size: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i: int in LIST.size():
+		if out.is_empty() or pack(i) != pack(i - 1) or out[-1].y == size:
+			out.append(Vector2i(i, 0))
+		out[-1].y += 1
 	return out
 
 

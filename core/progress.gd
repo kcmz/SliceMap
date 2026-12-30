@@ -4,6 +4,7 @@ extends RefCounted
 
 var bests: Dictionary = {}
 var stars: Dictionary = {}
+var open_all: bool = false # yalnız deneme modunda, kaydedilmez
 
 
 ## Kazanılan oyunu işler; yeni rekorsa true döner.
@@ -17,13 +18,14 @@ func win(id: String, time: float, star: int) -> bool:
 
 func is_open(i: int) -> bool:
 	var m: Dictionary = LevelConfig.LIST[i]
-	return i == 0 or m["unlock"] == "free" or stars.has(m["id"]) or stars.has(LevelConfig.LIST[i - 1]["id"])
+	return i == 0 or open_all or m["unlock"] == "free" or stars.has(m["id"]) or stars.has(LevelConfig.LIST[i - 1]["id"])
 
 
-func total_stars() -> int:
+func pack_stars(name: String) -> int:
 	var n: int = 0
-	for v: int in stars.values():
-		n += v
+	for i: int in LevelConfig.LIST.size():
+		if LevelConfig.pack(i) == name:
+			n += stars.get(LevelConfig.LIST[i]["id"], 0)
 	return n
 
 

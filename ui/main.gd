@@ -16,6 +16,7 @@ var pool: ParticlePool = ParticlePool.new()
 
 var mode: int = Mode.MENU
 var page: int = 0
+var pages: Array[Vector2i] = LevelConfig.pages(PAGE)
 var tab: int = 0
 var picked: String = ""      # mağazada seçilen ürün
 var doubled: bool = false
@@ -75,7 +76,9 @@ func _ready() -> void:
 		account_name = who)
 	platform.cloud_loaded.connect(_on_cloud)
 	platform.ad_running.connect(func(on: bool) -> void: audio.ducked = on)
-	platform.test_mode.connect(func() -> void: iap.test = true)
+	platform.test_mode.connect(func() -> void:
+		iap.test = true
+		state.progress.open_all = true)
 	add_child(platform)
 	_prepare()
 	_set_mode(Mode.MENU)
@@ -356,14 +359,14 @@ func _action(id: String) -> void:
 			audio.play("cut", 0.9)
 			platform.open_account()
 		"maps":
-			page = state.level / PAGE
+			page = _page_of(state.level)
 			audio.play("cut", 0.9)
 			if summary:
 				_leave(_to.bind(Mode.MAPS))
 			else:
 				_to(Mode.MAPS)
 		"page":
-			page = 1 - page
+			page = (page + 1) % pages.size()
 			mode_time = 0.0
 			audio.play("cut")
 		"map":
@@ -633,7 +636,7 @@ func _draw_back() -> void:
 func _draw_hud() -> void:
 	var cx: float = view.x / 2.0
 	var y: float = origin.y - 150.0
-	_text("%d. %s" % [state.level + 1, state.config()["name"]], Vector2(cx, y - 74.0), 36, muted_ink)
+	_text("%d. %s" % [state.level - LevelConfig.pack_start(state.level) + 1, state.config()["name"]], Vector2(cx, y - 74.0), 36, muted_ink)
 	if mode == Mode.MENU:
 		_coins(state.economy.coins, Vector2(origin.x + Field.SIZE * k - 62.0, y - 74.0), 34, line)
 	_scaled(Vector2(cx, y), 1.0 + 0.22 * sin(bump * PI))
@@ -817,17 +820,36 @@ func _ball(i: int) -> void:
 			draw_circle(eye + look * 0.8, r * 0.15, bg)
 
 
+func _page_of(i: int) -> int:
+	var n: int = 0
+	while n < pages.size() - 1 and pages[n + 1].x <= i:
+		n += 1
+	return n
+
+
+func _page_name(n: int) -> String:
+	var p: Vector2i = pages[n]
+	var from: int = p.x - LevelConfig.pack_start(p.x)
+	return "%s %d-%d" % [LevelConfig.pack(p.x), from + 1, from + p.y]
+
+
 func _draw_maps() -> void:
-	_text("Haritalar", Vector2(view.x / 2.0, 90.0), 56, line)
+	var here: Vector2i = pages[page]
+	var pack: String = LevelConfig.pack(here.x)
+	_text(pack, Vector2(view.x / 2.0, 90.0), 56, line)
 	var w: float = 208.0
 	var h: float = minf(196.0, (view.y - 400.0) / 5.0)
 	var x0: float = view.x / 2.0 - (w * 3.0 + 28.0) / 2.0
 	var y0: float = (view.y - 5.0 * h - 56.0) / 2.0 + 10.0
-	var sum: String = "%d / %d" % [state.progress.total_stars(), LevelConfig.LIST.size() * 3]
+	var pack_size: int = 0
+	for p: Vector2i in pages:
+		if LevelConfig.pack(p.x) == pack:
+			pack_size += p.y
+	var sum: String = "%d / %d" % [state.progress.pack_stars(pack), pack_size * 3]
 	_star(Vector2(view.x / 2.0 - 70.0, y0 - 38.0), 17.0, GOLD)
 	_text(sum, Vector2(view.x / 2.0 + 14.0, y0 - 38.0), 34, muted_ink)
-	for n: int in PAGE:
-		var i: int = page * PAGE + n
+	for n: int in here.y:
+		var i: int = here.x + n
 		var m: Dictionary = LevelConfig.LIST[i]
 		var r: Rect2 = Rect2(x0 + (n % 3) * (w + 14.0), y0 + floorf(n / 3.0) * (h + 14.0), w, h)
 		var open: bool = state.progress.is_open(i)
@@ -852,7 +874,7 @@ func _draw_maps() -> void:
 		draw_set_transform(Vector2.ZERO)
 	var y: float = y0 + 5.0 * h + 76.0
 	_button("menu", "Geri", Rect2(x0, y, 319, 110), false)
-	_button("page", "16-30" if page == 0 else "1-15", Rect2(x0 + 333.0, y, 319, 110), false)
+	_button("page", _page_name((page + 1) % pages.size()), Rect2(x0 + 333.0, y, 319, 110), false)
 
 
 func _draw_panel() -> void:
@@ -902,7 +924,7 @@ func _draw_panel() -> void:
 			var goal: Array = state.config()["stars"]
 			_text("3 yıldız %d sn, 2 yıldız %d sn" % [goal[0], goal[1]], mid + Vector2(0, 240), 30, Color(muted_ink, fade))
 			_letter_row(mid + Vector2(0, 284), 44.0)
-			_button("next", "Kelime oyunu" if state.words.ready() else "Başa dön" if state.level == LevelConfig.LIST.size() - 1 else "Sonraki harita", main_button, true)
+			_button("next", "Kelime oyunu" if state.words.ready() else _next_label(), main_button, true)
 			var low: float = _offer("double", "Reklam izle, jeton 2 katı", x, y + 24.0) if not doubled else y + 24.0
 			_button("start", "Tekrar", Rect2(x, low, 290, 110), false, false, 1)
 			_button("menu", "Menü", Rect2(x + 310.0, low, 290, 110), false, false, 2)
@@ -934,6 +956,13 @@ func _continue_choices(x: float, y: float) -> void:
 	_button("revive", "%d jeton" % price, Rect2(x, y, w, 110), false, enough, 1, 36, "Devam et" if enough else "Jetonun yetmiyor: %d" % state.economy.coins)
 	if ad:
 		_button("reward", "Reklam izle", Rect2(x + 310.0, y, 290, 110), false, true, 1, 36, "Devam et")
+
+
+func _next_label() -> String:
+	var n: int = state.level + 1
+	if n == LevelConfig.LIST.size():
+		return "Başa dön"
+	return "Sonraki harita" if LevelConfig.pack(n) == LevelConfig.pack(state.level) else "%s açıldı!" % LevelConfig.pack(n)
 
 
 ## Toplanan harfler; yeni gelen zıplayarak belirir.

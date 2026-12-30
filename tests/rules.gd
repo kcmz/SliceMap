@@ -46,7 +46,14 @@ func _init() -> void:
 		ok(Field.area_of(LevelConfig.poly(m)) > 0.0 and m["target"] > 0.4 and m["target"] < 0.9, "alan ve hedef " + m["name"])
 		for b: Array in m["balls"]:
 			ok(Field.inside(LevelConfig.poly(m), Vector2(b[0], b[1]) * LevelConfig.U), "top içeride " + m["name"])
-	ok(ids.size() == 30, "30 ayrı harita")
+	ok(ids.size() == LevelConfig.LIST.size() and ids.size() == 40, "40 ayrı harita")
+	ok(str(LevelConfig.pages(15)) == str([Vector2i(0, 15), Vector2i(15, 15), Vector2i(30, 10)]), "sayfalar kategoriye göre")
+	ok(LevelConfig.pack(29) == "Basit" and LevelConfig.pack(30) == "Avrupa" and LevelConfig.pack_start(35) == 30, "Avrupa 31. haritadan başlar")
+	for m: Dictionary in LevelConfig.LIST:
+		var p: PackedVector2Array = LevelConfig.poly(m)
+		for i: int in p.size():
+			var d: Vector2 = p[(i + 1) % p.size()] - p[i]
+			ok((d.x == 0.0) != (d.y == 0.0) and p[i].x >= 0.0 and p[i].y >= 0.0 and p[i].x <= 600.0 and p[i].y <= 600.0, "düz kenar " + m["name"])
 	# Süre ve yıldız
 	var s: GameState = fresh()
 	s.field.balls[0]["vel"] = Vector2.ZERO
@@ -84,6 +91,9 @@ func _init() -> void:
 	ok(s.won_stars == 1, "devam edince tek yıldız")
 	# Sırayla açılma
 	ok(s.progress.is_open(0) and s.progress.is_open(1) and not s.progress.is_open(2), "yalnız sıradaki açık")
+	ok(not s.progress.is_open(30), "Avrupa kapalı başlar")
+	s.progress.stars[LevelConfig.LIST[29]["id"]] = 1
+	ok(s.progress.is_open(30) and not s.progress.is_open(31), "Basit bitince Avrupa açılır")
 	# Kombo
 	s = fresh()
 	s.field.balls[0]["pos"] = Vector2(560, 560)

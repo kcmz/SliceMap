@@ -103,7 +103,8 @@ func _init() -> void:
 	f.step(600.0 / f.cut_speed + 0.01)
 	ok(f.balls[0]["vel"].length() < 215.0, "alan kapanınca sakinleşir")
 	var part: int = OS.get_cmdline_user_args()[0].to_int() if OS.get_cmdline_user_args().size() > 0 else -1
-	for mi: int in LevelConfig.LIST.size():
+	var first: int = OS.get_cmdline_user_args()[1].to_int() if OS.get_cmdline_user_args().size() > 1 else 0 # yalnız bu haritadan sonrası
+	for mi: int in range(first, LevelConfig.LIST.size()):
 		if part < 0 or mi % 8 == part:
 			fuzz(mi)
 			bot(mi)

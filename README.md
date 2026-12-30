@@ -10,6 +10,7 @@ Ok kenarda gezer, dokununca içeri dönüp alanı keser. Topa değmeden tarlanı
 | `core/game_state.gd` | Süre, kombo, devam hakkı, kayıt |
 | `core/level_config.gd`, `data/levels.json` | Haritalar: şekil, hedef, süre, hız, yıldız eşikleri, kilit |
 | `core/economy.gd`, `data/shop.json` | Jeton, mağaza, günlük ödül, görevler |
+| `tools/ulkeler.py` | Ülke sınırlarından harita üretir (Natural Earth verisi) |
 | `core/word_game.gd`, `data/words.json` | Kelime oyunu: her galibiyet bir harf, beş harf 30 saniyelik bir oyun |
 | `core/progress.gd` | Rekorlar ve yıldızlar |
 | `services/ad_manager.gd` | Reklam kuralları (sıklık, ödül türleri) |
@@ -27,7 +28,7 @@ godot --headless --path . -s tests/run.gd
 firebase emulators:start --project demo-slicemap   # http://127.0.0.1:5000
 ```
 
-Adresin sonuna `?deneme` eklersen sahte reklamlar ve ücretsiz deneme satın alması açılır.
+Adresin sonuna `?deneme` eklersen sahte reklamlar, ücretsiz deneme satın alması ve bütün haritalar açılır.
 
 ## Firebase'de yayınlama
 
