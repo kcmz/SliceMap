@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# sliceMap'i Firebase'de yayınlar. Firebase konsolundaki Cloud Shell'de çalışmak üzere yazıldı.
+# Kullanım: bash yayinla.sh [proje-kimliği]
+# Tekrar çalıştırmak güvenlidir: var olanı yeniden oluşturmaz, yalnız oyunu günceller.
+set -euo pipefail
+
+# Bütünü okunmadan çalışmasın diye işlev içinde (curl | bash).
+ana() {
+PROJE="${1:-${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}}"
+PAKET="${PAKET:-https://github.com/kcmz/SliceMap/releases/latest/download/slicemap-web.zip}"
+BOLGE="${BOLGE:-eur3}" # Firestore'un yeri (Avrupa). Sonradan değiştirilemez.
+
+if [ -z "$PROJE" ]; then
+  echo "Proje bulunamadı. Şöyle çalıştır: bash yayinla.sh PROJE_KIMLIGIN" >&2
+  exit 1
+fi
+fb() { npx -y firebase-tools@15 "$@" --project "$PROJE" --non-interactive < /dev/null; }
+
+echo "Proje: $PROJE"
+klasor="$(mktemp -d)"
+trap 'rm -rf "${klasor:-}"' EXIT
+cd "$klasor"
+
+echo "1/5 Oyun indiriliyor"
+curl -fsSL -o paket.zip "$PAKET"
+unzip -q paket.zip
+
+echo "2/5 Web uygulaması hazırlanıyor"
+uygulama() { fb apps:list WEB --json | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")).result||[];console.log(r[0]?r[0].appId:"")'; }
+kimlik="$(uygulama)"
+if [ -z "$kimlik" ]; then
+  fb apps:create WEB sliceMap
+  kimlik="$(uygulama)"
+fi
+fb apps:sdkconfig WEB "$kimlik" --json > ayar.json
+node -e '
+const fs = require("fs");
+const cfg = JSON.parse(fs.readFileSync("ayar.json", "utf8")).result.sdkConfig;
+if (!cfg || !cfg.apiKey) throw new Error("Firebase ayarı okunamadı");
+const yol = "build/public/config.js", eski = fs.readFileSync(yol, "utf8");
+const yeni = eski.replace("firebase: null", () => "firebase: " + JSON.stringify(cfg));
+if (yeni === eski) throw new Error("config.js beklenen biçimde değil");
+fs.writeFileSync(yol, yeni);'
+
+echo "3/5 Veritabanı hazırlanıyor"
+gcloud services enable firestore.googleapis.com --project "$PROJE" --quiet
+if ! fb firestore:databases:get "(default)" > /dev/null 2>&1; then
+  fb firestore:databases:create "(default)" --location "$BOLGE"
+fi
+
+echo "4/5 Oyun yayınlanıyor"
+fb deploy --only hosting,firestore:rules
+
+echo "5/5 Google ve e-posta girişi açılıyor"
+EPOSTA="${EPOSTA:-$(gcloud config get-value account 2>/dev/null)}" node -e '
+const fs = require("fs"), f = JSON.parse(fs.readFileSync("firebase.json", "utf8"));
+f.auth = { providers: { emailPassword: true, googleSignIn: { oAuthBrandDisplayName: "sliceMap", supportEmail: process.env.EPOSTA } } };
+fs.writeFileSync("firebase.json", JSON.stringify(f));'
+if ! fb deploy --only auth; then
+  echo
+  echo "Giriş yöntemleri kendiliğinden açılamadı. Şu sayfada Google ve Email/Password seçeneklerini aç:"
+  echo "https://console.firebase.google.com/project/$PROJE/authentication/providers"
+fi
+
+echo
+echo "Oyunun adresi: https://$PROJE.web.app"
+}
+ana "$@"

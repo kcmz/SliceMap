@@ -53,7 +53,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" slicemap-web.zip --title "sliceMap $GITHUB_REF_NAME" --generate-notes
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "sliceMap $GITHUB_REF_NAME" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" slicemap-web.zip --clobber
       # Aşağısı yalnız FIREBASE_SERVICE_ACCOUNT gizli anahtarı ve FIREBASE_PROJECT_ID değişkeni tanımlıysa çalışır.
       - name: Firebase ayarı var mı
         id: firebase

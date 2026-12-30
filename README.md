@@ -30,20 +30,20 @@ Adresin sonuna `?deneme` eklersen sahte reklamlar ve ücretsiz deneme satın alm
 
 ## Firebase'de yayınlama
 
-1. [Firebase konsolunda](https://console.firebase.google.com) proje aç, Project settings altında bir **web uygulaması** ekle.
-2. **Authentication** > Sign-in method: **Google** ve **Email/Password** seçeneklerini aç.
-3. **Firestore Database** oluştur.
-4. Derlenmiş paketi (`slicemap-web.zip`, Releases sayfasında) aç ve klasöründe çalıştır:
+Telefon tarayıcısı da yeter, bilgisayara kurulum gerekmez.
+
+1. [Firebase konsolunda](https://console.firebase.google.com) bir proje aç.
+2. Projenin içindeyken sağ üstteki menüden **Cloud Shell**'i aç ve şunu yapıştır:
 
 ```
-npm install -g firebase-tools
-firebase login
-firebase deploy --only hosting,firestore:rules --project PROJE_KIMLIGIN
+curl -fsSL https://raw.githubusercontent.com/kcmz/SliceMap/main/yayinla.sh | bash
 ```
 
-Firebase ayarını kopyalaman gerekmez; oyun onu Hosting'den kendisi alır. Özel alan adı kullanırsan Authentication > Settings > Authorized domains listesine ekle.
+`yayinla.sh` web uygulamasını kaydeder, Firestore'u oluşturur, oyunu ve güvenlik kurallarını yayınlar, Google ve e-posta girişini açar. Google giriş penceresinde destek adresi olarak Cloud Shell'e girdiğin e-posta görünür; başka bir adres için komutun sonundaki `bash` yerine `EPOSTA=adres bash` yaz. Oyunu güncellemek için aynı komutu yeniden çalıştır.
 
-**Her değişiklikte kendiliğinden yayınlansın istersen:** `firebase init hosting:github` komutunun oluşturduğu gizli anahtarı depoda `FIREBASE_SERVICE_ACCOUNT` adıyla, proje kimliğini de `FIREBASE_PROJECT_ID` değişkeni olarak ekle. Bu yol yalnız oyunu yayınlar; `firestore.rules` için yukarıdaki komutu bir kez çalıştır.
+Özel alan adı kullanırsan Authentication > Settings > Authorized domains listesine ekle.
+
+**Her değişiklikte kendiliğinden yayınlansın istersen:** `firebase init hosting:github` komutunun oluşturduğu gizli anahtarı depoda `FIREBASE_SERVICE_ACCOUNT` adıyla, proje kimliğini de `FIREBASE_PROJECT_ID` değişkeni olarak ekle. Bu yol yalnız oyunu yayınlar; veritabanı, kurallar ve giriş ayarları için yukarıdaki komutu bir kez çalıştır.
 
 ## Reklam
 
