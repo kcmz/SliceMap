@@ -39,7 +39,7 @@ Telefon tarayıcısı da yeter, bilgisayara kurulum gerekmez.
 curl -fsSL https://raw.githubusercontent.com/kcmz/SliceMap/main/yayinla.sh | bash
 ```
 
-`yayinla.sh` web uygulamasını kaydeder, Firestore'u oluşturur, oyunu ve güvenlik kurallarını yayınlar, Google ve e-posta girişini açar. Google giriş penceresinde destek adresi olarak Cloud Shell'e girdiğin e-posta görünür; başka bir adres için komutun sonundaki `bash` yerine `EPOSTA=adres bash` yaz. Oyunu güncellemek için aynı komutu yeniden çalıştır.
+`yayinla.sh` web uygulamasını kaydeder, Firestore'u oluşturur, oyunu ve güvenlik kurallarını yayınlar, Google ve e-posta girişini açar. Google giriş penceresinde destek adresi olarak Cloud Shell'e girdiğin e-posta görünür; başka bir adres için komutun sonundaki `bash` yerine `EPOSTA=adres bash` yaz. Kısa bir adres için sondaki `bash` yerine `ADRES=slicemap bash` yaz: ad boşsa oyun `slicemap.web.app` adresine taşınır, eski adres oraya yönlendirir. Oyunu güncellemek için aynı komutu yeniden çalıştır.
 
 Özel alan adı kullanırsan Authentication > Settings > Authorized domains listesine ekle.
 

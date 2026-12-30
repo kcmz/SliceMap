@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # sliceMap'i Firebase'de yayınlar. Firebase konsolundaki Cloud Shell'de çalışmak üzere yazıldı.
 # Kullanım: bash yayinla.sh [proje-kimliği]
+# Kısa adres: ADRES=slicemap ile https://slicemap.web.app açılır (ad boşsa). Sonraki çalıştırmalar bunu hatırlar.
 # Tekrar çalıştırmak güvenlidir: var olanı yeniden oluşturmaz, yalnız oyunu günceller.
 set -euo pipefail
 
@@ -42,6 +43,29 @@ const yeni = eski.replace("firebase: null", () => "firebase: " + JSON.stringify(
 if (yeni === eski) throw new Error("config.js beklenen biçimde değil");
 fs.writeFileSync(yol, yeni);'
 
+# Projedeki ikinci Hosting sitesi varsa oyun orada durur, ilk adres oraya yönlendirir.
+siteler="$(fb hosting:sites:list --json | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")).result||{};console.log((r.sites||[]).map(s=>s.name.split("/").pop()).join("\n"))')"
+site="${ADRES:-$(grep -vx "$PROJE" <<< "$siteler" | head -n 1 || true)}"
+site="${site:-$PROJE}"
+if [ "$site" != "$PROJE" ] && ! grep -qx "$site" <<< "$siteler"; then
+  if ! fb hosting:sites:create "$site"; then
+    echo
+    echo "$site.web.app alınamadı. Yukarıdaki satır nedenini söyler, çoğunlukla ad başkasındadır."
+    echo "Hiçbir şey değişmedi. Komutu başka bir adla yeniden çalıştır, örnek: ADRES=slicemap-oyun"
+    exit 1
+  fi
+fi
+SITE="$site" PROJE="$PROJE" node -e '
+const fs = require("fs"), { SITE, PROJE } = process.env;
+if (SITE !== PROJE) {
+  const f = JSON.parse(fs.readFileSync("firebase.json", "utf8")), hedef = `https://${SITE}.web.app/`;
+  fs.mkdirSync("build/eski", { recursive: true });
+  fs.writeFileSync("build/eski/404.html", `<!doctype html><meta charset="utf-8"><title>sliceMap</title><a href="${hedef}">sliceMap</a>`);
+  const yon = kaynak => ({ source: kaynak, destination: hedef, type: 302 });
+  f.hosting = [{ ...f.hosting, site: SITE }, { site: PROJE, public: "build/eski", redirects: [yon("/"), yon("/index.html")] }];
+  fs.writeFileSync("firebase.json", JSON.stringify(f));
+}'
+
 echo "3/5 Veritabanı hazırlanıyor"
 gcloud services enable firestore.googleapis.com --project "$PROJE" --quiet
 if ! fb firestore:databases:get "(default)" > /dev/null 2>&1; then
@@ -62,7 +86,22 @@ if ! fb deploy --only auth; then
   echo "https://console.firebase.google.com/project/$PROJE/authentication/providers"
 fi
 
+if [ "$site" != "$PROJE" ]; then
+  # Google girişi yalnız izinli adreslerde açılır.
+  api="https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJE/config"
+  baslik=(-H "Authorization: Bearer $(gcloud auth print-access-token)" -H "x-goog-user-project: $PROJE" -H "Content-Type: application/json")
+  if ! { curl -fsS "${baslik[@]}" "$api" | ALAN="$site.web.app" node -e '
+const d = JSON.parse(require("fs").readFileSync(0, "utf8")).authorizedDomains || [];
+if (!d.length) throw new Error("Alan listesi boş geldi");
+console.log(JSON.stringify({ authorizedDomains: [...new Set([...d, process.env.ALAN])] }));' > alanlar.json &&
+    curl -fsS -X PATCH "${baslik[@]}" -d @alanlar.json "$api?updateMask=authorizedDomains" > /dev/null; }; then
+    echo
+    echo "Giriş için $site.web.app adresini şu sayfada Authorized domains listesine ekle:"
+    echo "https://console.firebase.google.com/project/$PROJE/authentication/settings"
+  fi
+fi
+
 echo
-echo "Oyunun adresi: https://$PROJE.web.app"
+echo "Oyunun adresi: https://$site.web.app"
 }
 ana "$@"
