@@ -16,24 +16,46 @@ if [ -z "$PROJE" ]; then
   exit 1
 fi
 fb() { npx -y firebase-tools@15 "$@" --project "$PROJE" --non-interactive < /dev/null; }
+# --json hatayı da çıktının içine yazar; başarısızsa göster ve bir kez daha dene (yalnız okuma komutları için).
+fbj() {
+  local cikti deneme
+  for deneme in 1 2; do
+    if cikti="$(fb "$@" --json)"; then printf '%s\n' "$cikti"; return 0; fi
+    [ "$deneme" = 2 ] || sleep "${BEKLE:-5}"
+  done
+  echo "Firebase şu hatayı verdi:" >&2
+  printf '%s\n' "$cikti" | node -e 'const s=require("fs").readFileSync(0,"utf8");let m=s;try{m=JSON.parse(s).error||s}catch(e){}console.error("  "+(typeof m==="string"?m:JSON.stringify(m)))'
+  case "$cikti" in *uthenticat*|*redential*|*401*) izin_anlat;; esac
+  return 1
+}
+izin_anlat() {
+  echo >&2
+  echo "Google hesabın bu oturumda izin vermemiş. Yayınlama komutunu yeniden çalıştır, pencere açılınca Yetkilendir (Authorize) de." >&2
+  echo "Pencere hiç açılmıyorsa önce şunu çalıştır, verdiği bağlantıda hesabını seç, çıkan kodu buraya yapıştır:" >&2
+  echo "  gcloud auth login --update-adc" >&2
+}
 
 echo "Proje: $PROJE"
 klasor="$(mktemp -d)"
-trap 'rm -rf "${klasor:-}"' EXIT
+trap 'kod=$?; rm -rf "${klasor:-}"; [ "$kod" = 0 ] || echo "Güncelleme tamamlanmadı. Yukarıdaki satırları olduğu gibi gönder." >&2' EXIT
 cd "$klasor"
+
+# Cloud Shell her yeni oturumda izin ister. Pencere firebase komutunda değil burada açılsın.
+echo "Google izni denetleniyor. Pencere açılırsa Yetkilendir (Authorize) düğmesine bas."
+if ! gcloud auth print-access-token > /dev/null; then izin_anlat; exit 1; fi
 
 echo "1/5 Oyun indiriliyor"
 curl -fsSL -o paket.tar.gz "$PAKET"
 tar -xzf paket.tar.gz --strip-components=1
 
 echo "2/5 Web uygulaması hazırlanıyor"
-uygulama() { fb apps:list WEB --json | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")).result||[];console.log(r[0]?r[0].appId:"")'; }
+uygulama() { fbj apps:list WEB | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")||"{}").result||[];console.log(r[0]?r[0].appId:"")'; }
 kimlik="$(uygulama)"
 if [ -z "$kimlik" ]; then
   fb apps:create WEB sliceMap
   kimlik="$(uygulama)"
 fi
-fb apps:sdkconfig WEB "$kimlik" --json > ayar.json
+fbj apps:sdkconfig WEB "$kimlik" > ayar.json
 node -e '
 const fs = require("fs");
 const cfg = JSON.parse(fs.readFileSync("ayar.json", "utf8")).result.sdkConfig;
@@ -44,7 +66,7 @@ if (yeni === eski) throw new Error("config.js beklenen biçimde değil");
 fs.writeFileSync(yol, yeni);'
 
 # Projedeki ikinci Hosting sitesi varsa oyun orada durur, ilk adres oraya yönlendirir.
-siteler="$(fb hosting:sites:list --json | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")).result||{};console.log((r.sites||[]).map(s=>s.name.split("/").pop()).join("\n"))')"
+siteler="$(fbj hosting:sites:list | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")||"{}").result||{};console.log((r.sites||[]).map(s=>s.name.split("/").pop()).join("\n"))')"
 site="${ADRES:-$(grep -vx "$PROJE" <<< "$siteler" | head -n 1 || true)}"
 site="${site:-$PROJE}"
 if [ "$site" != "$PROJE" ] && ! grep -qx "$site" <<< "$siteler"; then
