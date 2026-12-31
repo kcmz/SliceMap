@@ -327,9 +327,9 @@ func _action(id: String) -> void:
 			audio.play("cut")
 		"speed":
 			var want: String = id.get_slice(":", 1)
-			state.fast = want == "2" if id.contains(":") else not state.fast
+			state.rate = want.to_int() if id.contains(":") else state.rate % 3 + 1
 			state.store()
-			audio.play("cut", 1.4 if state.fast else 1.0)
+			audio.play("cut", [1.0, 1.4, 1.8][state.rate - 1])
 		"sound":
 			state.muted = not state.muted
 			audio.muted = state.muted
@@ -679,9 +679,9 @@ func _draw_hud() -> void:
 	var cx: float = view.x / 2.0
 	var y: float = origin.y - 150.0
 	var title: String = "%d. %s" % [state.level - LevelConfig.pack_start(state.level) + 1, state.config()["name"]]
-	_text(title + ("  x2" if state.speed == 2 and mode != Mode.MENU else ""), Vector2(cx, y - 74.0), 36, muted_ink)
+	_text(title + ("  x%d" % state.speed if state.speed > 1 and mode != Mode.MENU else ""), Vector2(cx, y - 74.0), 36, muted_ink)
 	if mode == Mode.WIN or mode == Mode.OVER: # sonraki oyunun hızı
-		_button("speed", "Hız x2" if state.fast else "Hız x1", Rect2(origin.x + Field.SIZE * k - 150.0, y - 114.0, 150, 78), false, state.fast, 1, 30)
+		_button("speed", "Hız x%d" % state.rate, Rect2(origin.x + Field.SIZE * k - 150.0, y - 114.0, 150, 78), false, state.rate > 1, 1, 30)
 	if mode == Mode.MENU:
 		_coins(state.economy.coins, Vector2(origin.x + Field.SIZE * k - 62.0, y - 74.0), 34, line)
 	_scaled(Vector2(cx, y), 1.0 + 0.22 * sin(bump * PI))
@@ -1007,11 +1007,11 @@ func _continue_choices(x: float, y: float) -> void:
 		_button("reward", "Reklam izle", Rect2(x + 310.0, y, 290, 110), false, true, 1, 36, "Devam et")
 
 
-## x1 / x2 seçimi ve seçilen haritanın riski.
+## x1 / x2 / x3 seçimi ve seçilen haritanın riski.
 func _speed_choice(mid: Vector2) -> void:
-	_button("speed:1", "x1 Normal", Rect2(mid.x - 290.0, mid.y + 84.0, 280, 110), false, not state.fast, 1, 34, "Jeton 1 kat")
-	_button("speed:2", "x2 Hızlı", Rect2(mid.x + 10.0, mid.y + 84.0, 280, 110), false, state.fast, 1, 34, "Jeton 2 kat")
-	var risk: int = LevelConfig.risk(state.config(), state.fast)
+	for i: int in 3:
+		_button("speed:%d" % (i + 1), ["x1 Normal", "x2 Hızlı", "x3 Çılgın"][i], Rect2(mid.x - 290.0 + i * 196.0, mid.y + 84.0, 188, 110), false, state.rate == i + 1, 1, 30, "Jeton %d kat" % (i + 1))
+	var risk: int = LevelConfig.risk(state.config(), state.rate)
 	var tone: Color = LIME if risk == 1 else GOLD if risk == 2 else BACK if risk == 3 else RED
 	_panel(Rect2(mid.x - 290.0, mid.y + 208.0, 580, 78), Color(bg, 0.85), Color.TRANSPARENT, 26, false)
 	_text("Risk: %s" % RISKS[risk - 1], Vector2(mid.x - 110.0, mid.y + 247.0), 34, tone)

@@ -7,7 +7,7 @@ Ok kenarda gezer, dokununca içeri dönüp alanı keser. Topa değmeden tarlanı
 | Yer | İş |
 | --- | --- |
 | `core/field.gd` | Kesme fiziği ve çarpışma |
-| `core/game_state.gd` | Süre, x1/x2 hız, kombo, devam hakkı, kayıt |
+| `core/game_state.gd` | Süre, x1/x2/x3 hız, kombo, devam hakkı, kayıt |
 | `core/level_config.gd`, `data/levels.json` | Haritalar: şekil, hedef, süre, hız, yıldız eşikleri, kilit |
 | `core/economy.gd`, `data/shop.json` | Jeton, mağaza, günlük ödül, görevler |
 | `tools/ulkeler.py` | Ülke sınırlarından harita üretir (Natural Earth verisi) |

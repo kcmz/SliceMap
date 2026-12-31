@@ -66,22 +66,31 @@ func _init() -> void:
 	s.field.lives = 0
 	s.revive()
 	ok(not s.lost() and s.field.lives == 1, "devam can verir")
-	# x2 hız
+	# hız
 	s = fresh()
-	s.fast = true
+	s.rate = 2
 	ok(s.speed == 1, "hız oyun sürerken değişmez")
 	s.start(rng_of(1))
 	s.field.balls[0]["vel"] = Vector2.ZERO
 	s.tick(0.5)
 	ok(s.speed == 2 and absf(s.time - 1.0) < 0.001 and absf(s.field.along + s.field.side * 600.0 - 360.0) < 1.0, "x2: saat ve ok iki kat hızlı")
 	s = fresh()
-	s.fast = true
+	s.rate = 2
 	s.start(rng_of(1))
 	win(s, 1.0)
 	ok(s.won_coins == 100 and s.economy.coins == 100 and s.won_stars == 3, "x2 jetonu ikiye katlar")
+	s = fresh()
+	s.rate = 3
+	s.start(rng_of(1))
+	s.field.balls[0]["pos"] = Vector2(300, 300)
+	s.field.balls[0]["vel"] = Vector2(100, 0)
+	s.tick(0.5)
+	ok(absf(s.time - 1.0) < 0.001 and absf(s.field.along + s.field.side * 600.0 - 360.0) < 1.0 and absf(s.field.balls[0]["pos"].x - 450.0) < 1.0, "x3: ok iki, top üç kat hızlı")
+	win(s, 1.0)
+	ok(s.won_coins == 150, "x3 jetonu üçe katlar")
 	for m: Dictionary in LevelConfig.LIST:
-		ok(LevelConfig.risk(m, false) in [1, 2, 3] and LevelConfig.risk(m, true) == LevelConfig.risk(m, false) + 2, "risk " + m["name"])
-	ok(LevelConfig.risk(LevelConfig.LIST[0], false) == 1 and LevelConfig.risk(LevelConfig.LIST[7], false) == 2 and LevelConfig.risk(LevelConfig.LIST[27], false) == 3, "risk harita ile artar")
+		ok(LevelConfig.risk(m, 1) in [1, 2, 3] and LevelConfig.risk(m, 2) == LevelConfig.risk(m, 1) + 2 and LevelConfig.risk(m, 3) >= 4, "risk " + m["name"])
+	ok(LevelConfig.risk(LevelConfig.LIST[0], 1) == 1 and LevelConfig.risk(LevelConfig.LIST[7], 1) == 2 and LevelConfig.risk(LevelConfig.LIST[27], 1) == 3, "risk harita ile artar")
 	# Jetonla devam
 	s = fresh()
 	s.economy.add(160)
@@ -203,8 +212,8 @@ func _init() -> void:
 			for c: String in v:
 				fits = fits and bag.contains(c)
 				bag = bag.erase(maxi(0, bag.find(c)))
-		ok(fits and (w["valid"] as Array).has(w["word"]) and not (w["valid"] as Array).has(w["mix"]) and w["clue"] != "" and w["valid"].size() >= 8, "kelime takımı " + w["word"])
-	ok(seen.size() == 40, "40 ayrı gizli kelime")
+		ok(fits and (w["valid"] as Array).has(w["word"]) and not (w["valid"] as Array).has(w["mix"]) and w["clue"] != "", "kelime takımı " + w["word"])
+	ok(seen.size() == WordGame.SETS.size() and seen.size() > WordGame.MEMORY + 50, "%d ayrı gizli kelime" % seen.size())
 	# Kelime oyunu
 	s = fresh()
 	for i: int in 5:
@@ -216,7 +225,7 @@ func _init() -> void:
 	s.words.kind = WordGame.Kind.FIND
 	ok(not s.words.pick(0) and not s.words.tick(99.0), "başlamadan süre işlemez")
 	s.words.begin()
-	ok(s.words.got == 0 and s.words.index == 1, "harfler başlarken harcanır")
+	ok(s.words.got == 0 and s.words.seen == "KALEM" and s.words.index != 0, "harfler başlarken harcanır")
 	spell(s, "KA")
 	ok(s.submit_word() == "short", "kısa kelime")
 	s.words.picked.clear()
@@ -227,7 +236,7 @@ func _init() -> void:
 	s.words.pause()
 	ok(not s.words.tick(99.0), "duraklayınca süre durur")
 	s.words.begin()
-	ok(s.words.got == 0 and s.words.index == 1 and not s.words.tick(20.0), "devam yeni harf harcamaz")
+	ok(s.words.got == 0 and s.words.seen == "KALEM" and not s.words.tick(20.0), "devam yeni harf harcamaz")
 	var before: int = s.economy.coins
 	spell(s, "KALEM")
 	ok(s.submit_word() == "win" and s.economy.coins == before + 70 and s.submit_word() == "" and s.economy.coins == before + 70, "gizli kelime 20. saniyede 70 jeton, bir kez")
@@ -272,14 +281,27 @@ func _init() -> void:
 	ok(s.words.pick(0) and not s.words.tick(14.0) and s.words.tick(2.0), "ek süre 15 saniye")
 	s.words.offer()
 	ok(s.words.phase == WordGame.Phase.END, "ek süre bir kez")
+	var wg: WordGame = WordGame.new()
+	var last: Dictionary = {}
+	for i: int in WordGame.MEMORY + 1:
+		wg.deal()
+		wg.open(rng_of(i))
+		ok(wg.kind == WordGame.Kind.FIND or wg.puzzle["valid"].size() >= WordGame.RICH, "az kelimeli takımda üretme yok")
+		last[wg.puzzle["word"]] = true
+		wg.begin()
+	ok(last.size() == WordGame.MEMORY + 1 and wg.seen.length() == WordGame.MEMORY * 5, "201 oyunda kelime yinelenmez")
+	var wg2: WordGame = WordGame.new()
+	wg.total = 5
+	wg2.merge(wg.to_dict())
+	ok(wg2.index == wg.index and wg2.seen == wg.seen, "sıradaki kelime kayıttan gelir")
 	var fw: GameState = fresh()
 	fw.merge_cloud(s.cloud_json())
 	ok(fw.words.total == 5 and fw.words.index == s.words.index, "harfler buluttan gelir")
 	fw.words.add_letter()
 	fw.merge_cloud(s.cloud_json())
 	ok(fw.words.got == 1 and fw.words.total == 6, "eski kayıt yeni harfi silmez")
-	fw.merge_cloud("{\"words\":{\"total\":99,\"index\":-3,\"got\":77}}")
-	ok(fw.words.index == 37 and fw.words.got == 5, "bozuk harf kaydı sınırlanır")
+	fw.merge_cloud("{\"words\":{\"total\":99,\"word\":7,\"seen\":[1],\"got\":77}}")
+	ok(fw.words.index >= 0 and fw.words.index < WordGame.SETS.size() and fw.words.got == 5, "bozuk harf kaydı sınırlanır")
 	# Reklam sıklığı
 	var a: AdManager = AdManager.new()
 	for i: int in 3:

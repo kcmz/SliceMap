@@ -11,11 +11,14 @@ const TIME: float = 30.0
 const EXTRA: float = 15.0 # reklamla bir kez
 const NEED: int = 3    # üretilecek kelime sayısı
 const SHORTEST: int = 3
+const RICH: int = 8    # daha az geçerli kelimesi olan takımda kelime üretme istenmez
+const MEMORY: int = 200 # son bu kadar gizli kelime yeniden gelmez
 const REWARD: int = 50 # artı kalan her saniye için 1 jeton; gizli kelime dışındaki yollar yarısını verir
 const GRACE: float = 10.0 # ilk saniyelerde ödül azalmaz
 static var SETS: Array = (load("res://data/words.json") as JSON).data
 
 var index: int = 0     # sıradaki harf takımı
+var seen: String = ""  # son gizli kelimeler, beşer harf, bitişik
 var got: int = 0       # toplanan harf
 var total: int = 0     # bugüne kadar kazanılan harf; kayıtları birleştirirken büyük olan geçerli
 
@@ -40,6 +43,22 @@ func add_letter() -> void:
 		total += 1
 
 
+## Son gelenler dışından rastgele bir harf takımı seçer.
+func deal() -> void:
+	var pool: Array[int] = []
+	for i: int in SETS.size():
+		if not _was_seen(SETS[i]["word"]):
+			pool.append(i)
+	index = pool.pick_random()
+
+
+func _was_seen(word: String) -> bool:
+	for i: int in range(0, seen.length(), LETTERS):
+		if seen.substr(i, LETTERS) == word:
+			return true
+	return false
+
+
 func ready() -> bool:
 	return got >= LETTERS
 
@@ -51,7 +70,7 @@ func letters() -> String:
 
 func open(rng: RandomNumberGenerator) -> void:
 	puzzle = SETS[index]
-	kind = rng.randi_range(0, 2)
+	kind = rng.randi_range(0, 2) if (puzzle["valid"] as Array).size() >= RICH else Kind.FIND
 	phase = Phase.INTRO
 	tiles.clear()
 	for c: String in puzzle["mix"]:
@@ -71,7 +90,8 @@ func open(rng: RandomNumberGenerator) -> void:
 func begin() -> void:
 	if phase == Phase.INTRO:
 		got = 0
-		index = (index + 1) % SETS.size()
+		seen = (seen + str(puzzle["word"])).right(MEMORY * LETTERS)
+		deal()
 	if phase == Phase.INTRO or phase == Phase.PAUSE:
 		phase = Phase.RUN
 
@@ -178,11 +198,15 @@ func submit() -> String:
 
 
 func to_dict() -> Dictionary:
-	return {"index": index, "got": got, "total": total}
+	return {"word": SETS[index]["word"], "seen": seen, "got": got, "total": total}
 
 
 func merge(d: Dictionary) -> void:
 	if Economy._num(d, "total") > total:
 		total = Economy._num(d, "total")
-		index = posmod(Economy._num(d, "index"), SETS.size())
+		seen = str(d.get("seen", "")).right(MEMORY * LETTERS)
+		deal()
+		for i: int in SETS.size():
+			if SETS[i]["word"] == str(d.get("word", "")):
+				index = i
 		got = clampi(Economy._num(d, "got"), 0, LETTERS)

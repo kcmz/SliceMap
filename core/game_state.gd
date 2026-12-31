@@ -12,7 +12,7 @@ var progress: Progress = Progress.new()
 var economy: Economy = Economy.new()
 var words: WordGame = WordGame.new()
 var level: int = 0
-var fast: bool = false   # seçilen hız: x2
+var rate: int = 1        # seçilen hız: 1, 2, 3
 var speed: int = 1       # süren oyunun hızı, jetonu da bu kadar katlar
 var hold: bool = false
 var muted: bool = false
@@ -42,7 +42,8 @@ func config() -> Dictionary:
 
 func start(rng: RandomNumberGenerator) -> void:
 	field = Field.from_map(config(), rng)
-	speed = 2 if fast else 1
+	speed = rate
+	field.ball_rate = 1.5 if speed == 3 else 1.0
 	time = 0.0
 	limit = config()["time"]
 	combo = 0
@@ -65,9 +66,9 @@ func lost() -> bool:
 
 
 ## Oyunu ilerletir ve görüntünün işleyeceği olayları döndürür.
-## x2 hızda top, ok ve saat birlikte hızlanır; yıldız süreleri ve rekorlar bu yüzden karşılaştırılabilir kalır.
+## x2 hızda top, ok ve saat birlikte hızlanır; x3 hızda ok ve saat iki, toplar üç kat hızlıdır. Yıldız süreleri ve rekorlar bu yüzden karşılaştırılabilir kalır.
 func tick(real: float) -> Array[Dictionary]:
-	var dt: float = real * speed
+	var dt: float = real * mini(speed, 2)
 	time += dt
 	combo_left = maxf(0.0, combo_left - dt)
 	if combo_left <= 0.0:
@@ -174,15 +175,16 @@ func merge_cloud(json: String) -> void:
 func store(path: String = SAVE) -> void:
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"level": level, "hold": hold, "fast": fast, "muted": muted, "no_ads": no_ads, "cloud": cloud_json()}))
+		f.store_string(JSON.stringify({"level": level, "hold": hold, "rate": rate, "muted": muted, "no_ads": no_ads, "cloud": cloud_json()}))
 
 
 func restore(path: String = SAVE) -> void:
+	words.deal() # kayıtta kelime yoksa rastgele başlar
 	if FileAccess.file_exists(path):
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if d is Dictionary:
 			hold = d.get("hold") == true
-			fast = d.get("fast") == true
+			rate = clampi(Economy._num(d, "rate"), 1, 3) if d.has("rate") else 2 if d.get("fast") == true else 1
 			muted = d.get("muted") == true
 			no_ads = d.get("no_ads") == true
 			level = Economy._num(d, "level")

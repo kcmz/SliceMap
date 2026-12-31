@@ -30,6 +30,7 @@ var cut_edge: int = 0      # çizginin varacağı kenar, kaya ise -1
 
 var edge_speed: float = 270.0
 var cut_speed: float = 420.0
+var ball_rate: float = 1.0 # topların oka göre hızı
 var target: float = 0.75
 var lives: int = 3
 var events: Array[Dictionary] = []
@@ -204,9 +205,9 @@ func retract() -> void:
 func step(dt: float) -> void:
 	var left: float = dt
 	while left > 0.0 and lives > 0 and not won():
-		var h: float = minf(left, SUBSTEP)
+		var h: float = minf(left, SUBSTEP / ball_rate)
 		left -= h
-		_move_balls(h)
+		_move_balls(h * ball_rate)
 		if cut == Cut.NONE:
 			_move_edge(h)
 		elif _hit():
