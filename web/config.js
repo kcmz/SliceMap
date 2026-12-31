@@ -13,8 +13,5 @@ window.OYUN_AYAR = {
     test: true,
     // true iken Google'a bağlanmadan sahte reklam gösterir. Adrese ?deneme eklemek de aynısını yapar.
     deneme: false
-  },
-
-  // Gizlilik sayfasında görünecek iletişim e-postası.
-  iletisim: ""
+  }
 };

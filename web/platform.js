@@ -126,7 +126,9 @@ function hesapDugmeleri() {
   }, 'Hesabın ve buluttaki kayıtların silindi.');
   $('h-kapat').onclick = () => $('hesap').close();
   $('hesap').onclick = e => { if (e.target === $('hesap')) $('hesap').close(); };
-  $('hesap').onclose = () => $('canvas').focus();
+  $('hesap').onclose = $('bilgi').onclose = () => $('canvas').focus();
+  $('b-kapat').onclick = () => $('bilgi').close();
+  $('bilgi').onclick = e => { if (e.target === $('bilgi')) $('bilgi').close(); };
 }
 
 // ---------- reklam ----------
@@ -202,6 +204,7 @@ function bannerGoster(acik) {
 window.Oyun = {
   start(cb) { bildir = cb; hesapDugmeleri(); hesapBaslat(); if (deneme) yolla('test'); },
   openAccount() { if (auth && !$('hesap').open) { goster(auth.currentUser); $('hesap').showModal(); } },
+  openInfo() { if (!$('bilgi').open) $('bilgi').showModal(); },
   save(json) { kaydet(json); },
   askReward() {
     if (!saglayici) return;

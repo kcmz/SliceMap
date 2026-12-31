@@ -391,6 +391,9 @@ func _action(id: String) -> void:
 				audio.play("win", 1.2)
 			else:
 				audio.play("bounce", 0.7)
+		"info":
+			audio.play("cut", 0.9)
+			platform.open_info()
 		"account":
 			audio.play("cut", 0.9)
 			platform.open_account()
@@ -714,7 +717,10 @@ func _draw_hud() -> void:
 		draw_style_box(s, Rect2(bar.position, Vector2(bar.size.x * minf(1.0, shown), bar.size.y)))
 	var tx: float = bar.position.x + bar.size.x * field.target
 	draw_line(Vector2(tx, bar.position.y - 8.0), Vector2(tx, bar.end.y + 8.0), line, 4.0)
-	for i: int in 3:
+	var info: bool = mode == Mode.MENU and platform.has_info()
+	if info: # menüde kalplerin yerinde
+		_button("info", "Bilgi", Rect2(origin.x, y - 26.0, 150, 78), false, false, 1, 30)
+	for i: int in (0 if info else 3):
 		var c: Vector2 = Vector2(origin.x + 24.0 + i * 54.0, y)
 		if i < field.lives:
 			# Son can kalınca kalp hızlı atar.

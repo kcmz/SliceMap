@@ -9,5 +9,6 @@ rm -rf build && mkdir -p build/public && touch build/.gdignore
 rm -f build/public/index.png
 cp web/icon-180.png build/public/index.icon.png
 cp web/icon-180.png build/public/index.apple-touch-icon.png
-cp -r web/platform.js web/config.js web/gizlilik.html web/lisanslar.txt web/manifest.webmanifest web/icon-180.png web/icon-512.png web/vendor build/public/
+cp -r web/platform.js web/config.js web/lisanslar.txt web/manifest.webmanifest web/icon-180.png web/icon-512.png web/vendor build/public/
+python3 tools/sayfalar.py build/public
 for f in index.html index.js index.wasm index.pck; do test -s "build/public/$f" || { echo "Eksik dosya: $f" >&2; exit 1; }; done

@@ -41,6 +41,16 @@ func open_account() -> void:
 		_js.openAccount()
 
 
+func has_info() -> bool:
+	return _js != null
+
+
+## Hakkımızda, iletişim ve yasal sayfaların bağlantıları.
+func open_info() -> void:
+	if _js != null:
+		_js.openInfo()
+
+
 func save(json: String) -> void:
 	if _js != null:
 		_js.save(json)

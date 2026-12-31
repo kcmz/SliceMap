@@ -48,6 +48,10 @@ curl -fsSL https://raw.githubusercontent.com/kcmz/SliceMap/main/yayinla.sh | bas
 
 **Her değişiklikte kendiliğinden yayınlansın istersen:** `firebase init hosting:github` komutunun oluşturduğu gizli anahtarı depoda `FIREBASE_SERVICE_ACCOUNT` adıyla, proje kimliğini de `FIREBASE_PROJECT_ID` değişkeni olarak ekle. Bu yol yalnız oyunu yayınlar; veritabanı, kurallar ve giriş ayarları için yukarıdaki komutu bir kez çalıştır.
 
+## Hakkımızda ve yasal sayfalar
+
+Metinler `web/sayfalar/` içinde, `tools/sayfalar.py` derlemede birleştirir. İletişim e-postası ve veri sorumlusunun adı `web/sayfalar/ayar.json` içine yazılır; ikisi de sitede herkese görünür. KVKK metni reklam çerezleri için ayrı rıza sorulduğunu söyler: reklamı açmadan önce bu soruyu ekle.
+
 ## Reklam
 
 `web/config.js` içindeki `reklam.yayinci` alanına AdSense yayıncı kimliğini yaz. Oyun içi tam ekran reklamlar için AdSense'te ayrıca [H5 Games Ads başvurusu](https://developers.google.com/ad-placement/docs/signup) gerekir. Yayına çıkarken `test: false` yap. Avrupa'daki oyuncular için AdSense > Privacy & messaging bölümünde rıza mesajını aç.

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
 <title>sliceMap</title>
-<meta name="claude:search" content="sliceMap: tek parmakla oynanan alan kapatma oyunu. Ok kenarda gezer, dokununca içeri dönüp alanı keser; dikenli top çizgiye değmeden tarlanın çoğu kapatılır. 40 harita, yıldızlar, jeton, mağaza, günlük ödüller ve kazanınca filizlenen tarlalar var. Koyu mor zeminde açık yeşil çizgiler. Qix ve JezzBall türünde refleks oyunu.">
-<meta name="description" content="Ok kenarda gezer, dokununca içeri döner. Topa değmeden tarlayı kapat. 40 harita, ücretsiz.">
+<meta name="claude:search" content="sliceMap: tek parmakla oynanan alan kapatma oyunu. Ok kenarda gezer, dokununca içeri dönüp alanı keser; dikenli top çizgiye değmeden tarlanın çoğu kapatılır. 300 harita, yıldızlar, jeton, mağaza, günlük ödüller ve kazanınca filizlenen tarlalar var. Koyu mor zeminde açık yeşil çizgiler. Qix ve JezzBall türünde refleks oyunu.">
+<meta name="description" content="Ok kenarda gezer, dokununca içeri döner. Topa değmeden tarlayı kapat. 300 harita, ücretsiz.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#180e28">
 <link rel="manifest" href="manifest.webmanifest">
@@ -38,13 +38,18 @@ canvas:focus-visible{outline:none}
 #h-mesaj{min-height:26px;margin:12px 0 4px;color:#ffd23e}
 a{color:#c4f54a}
 #reklam{background:#0f0819}
+.alt{position:absolute;inset:auto 0 max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;padding:0 16px;font-size:15px}
+.alt a{padding:10px 0;color:#cdc1e6}
+#bilgi nav{display:grid;margin:8px 0 16px}
+#bilgi nav a{display:flex;align-items:center;min-height:48px;border-bottom:1px solid #4a3570;text-decoration:none}
+#bilgi button{width:100%}
 #banner{position:fixed;left:50%;bottom:4px;translate:-50%;width:320px;height:50px;display:grid;place-content:center;background:#3b2760;font-size:14px}
 @media(prefers-reduced-motion:reduce){#load img,dialog[open]{animation:none}}
 </style>
 $GODOT_HEAD_INCLUDE
 </head><body>
 <canvas id="canvas"></canvas>
-<div id="load"><img src="icon-180.png" alt=""><h1>sliceMap</h1><div id="bar"><div id="fill"></div></div><div id="msg">Oyun yükleniyor</div></div>
+<div id="load"><img src="icon-180.png" alt=""><h1>sliceMap</h1><div id="bar"><div id="fill"></div></div><div id="msg">Oyun yükleniyor</div><nav class="alt"><a href="hakkimizda.html">Hakkımızda</a><a href="nasil-oynanir.html">Nasıl oynanır</a><a href="iletisim.html">İletişim</a><a href="gizlilik.html">Gizlilik</a><a href="kvkk.html">KVKK</a><a href="cerez.html">Çerezler</a></nav></div>
 <dialog id="hesap" aria-labelledby="h-baslik">
 <h2 id="h-baslik">Giriş yap</h2>
 <form id="h-giris">
@@ -65,7 +70,12 @@ $GODOT_HEAD_INCLUDE
 <button type="button" class="sil" id="h-evet-sil">Evet, sil</button><button type="button" class="geri" id="h-vazgec">Vazgeç</button></div>
 </div>
 <div id="h-mesaj" role="status"></div>
-<button type="button" class="geri" id="h-kapat">Kapat</button> <a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik</a> <a href="lisanslar.txt" target="_blank" rel="noopener">Kaynaklar</a>
+<button type="button" class="geri" id="h-kapat">Kapat</button> <a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik</a>
+</dialog>
+<dialog id="bilgi" aria-labelledby="b-baslik">
+<h2 id="b-baslik">Bilgi</h2>
+<nav><a target="_blank" rel="noopener" href="hakkimizda.html">Hakkımızda</a><a target="_blank" rel="noopener" href="nasil-oynanir.html">Nasıl oynanır</a><a target="_blank" rel="noopener" href="iletisim.html">İletişim</a><a target="_blank" rel="noopener" href="gizlilik.html">Gizlilik</a><a target="_blank" rel="noopener" href="kvkk.html">KVKK</a><a target="_blank" rel="noopener" href="cerez.html">Çerezler</a><a target="_blank" rel="noopener" href="lisanslar.txt">Kaynaklar</a></nav>
+<button type="button" class="geri" id="b-kapat">Kapat</button>
 </dialog>
 <div id="banner" hidden></div>
 <div id="reklam" hidden><h2>Deneme reklamı</h2><div id="r-metin"></div><button id="r-kapat" class="ana">3 saniye</button></div>
