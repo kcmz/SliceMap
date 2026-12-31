@@ -5,7 +5,8 @@ extends RefCounted
 const SAVE: String = "user://slicemap.json"
 const OLD_SAVE: String = "user://prototip.cfg"
 const COMBO_GAP: float = 4.0  # iki kapatma arası bundan kısaysa kombo sürer
-const REVIVE_PRICE: int = 50
+const REVIVE_PRICE: int = 100
+const HIT_COST: int = 5 # can kaybında giden jeton; cüzdan sıfırın altına inmez
 const EXTRA_TIME: float = 20.0
 
 var progress: Progress = Progress.new()
@@ -26,6 +27,7 @@ var best_combo: int = 0
 var combo_left: float = 0.0
 var revived: bool = false
 var ad_used: bool = false # reklamla devam oyunda bir kez
+var hit_coins: int = 0     # son can kaybında giden jeton
 var bought_lives: int = 0  # jetonla devam sayısı, her seferinde fiyat ikiye katlanır
 var won_stars: int = 0
 var won_coins: int = 0
@@ -86,6 +88,9 @@ func tick(real: float) -> Array[Dictionary]:
 				economy.count(today(), "combo", combo)
 			"hit":
 				combo = 0
+				hit_coins = mini(HIT_COST, economy.coins)
+				economy.spend(hit_coins)
+				store()
 			"win":
 				_win()
 	if lost() and field.lives > 0:

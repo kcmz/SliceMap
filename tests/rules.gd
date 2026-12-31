@@ -93,16 +93,23 @@ func _init() -> void:
 	ok(LevelConfig.risk(LevelConfig.LIST[0], 1) == 1 and LevelConfig.risk(LevelConfig.LIST[7], 1) == 2 and LevelConfig.risk(LevelConfig.LIST[27], 1) == 3, "risk harita ile artar")
 	# Jetonla devam
 	s = fresh()
-	s.economy.add(160)
-	ok(not s.buy_revive() and s.economy.coins == 160, "oyun sürerken jeton gitmez")
+	s.economy.add(310)
+	ok(not s.buy_revive() and s.economy.coins == 310, "oyun sürerken jeton gitmez")
 	s.field.lives = 0
-	ok(s.revive_price() == 50 and s.buy_revive() and s.economy.coins == 110 and s.field.lives == 1 and s.revived, "50 jetonla devam")
+	ok(s.revive_price() == 100 and s.buy_revive() and s.economy.coins == 210 and s.field.lives == 1 and s.revived, "100 jetonla devam")
 	s.field.lives = 0
-	ok(s.revive_price() == 100 and s.buy_revive() and s.economy.coins == 10, "ikinci devam 100 jeton")
+	ok(s.revive_price() == 200 and s.buy_revive() and s.economy.coins == 10, "ikinci devam 200 jeton")
 	s.field.lives = 0
 	ok(not s.buy_revive() and s.economy.coins == 10 and s.lost(), "jeton yetmezse devam yok")
 	s.start(RandomNumberGenerator.new())
-	ok(s.revive_price() == 50, "yeni oyunda fiyat başa döner")
+	ok(s.revive_price() == 100, "yeni oyunda fiyat başa döner")
+	# Can kaybı
+	for c: Array in [[12, 7, 5], [3, 0, 3], [0, 0, 0]]:
+		s = fresh()
+		s.economy.add(c[0])
+		s.field.events.append({"type": "hit"})
+		s.tick(0.0)
+		ok(s.economy.coins == c[1] and s.hit_coins == c[2], "can kaybı jetonu %s" % str(c))
 	for c: Array in [[1.0, 3], [20.0, 2], [40.0, 1]]:
 		s = fresh()
 		win(s, c[0])

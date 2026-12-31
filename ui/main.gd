@@ -709,6 +709,8 @@ func _draw_hud() -> void:
 			if i == field.lives and broken > 0.0:
 				var q: float = 1.0 - broken
 				_heart(c + Vector2(0, -30.0 * q), 20.0 * (1.0 + 1.2 * q), Color(HEART, broken))
+				if state.hit_coins > 0:
+					_text("-%d jeton" % state.hit_coins, Vector2(origin.x + 78.0, y - 66.0 - 14.0 * q), 36, Color(RED, minf(1.0, broken * 2.0)))
 	# Süre geri sayar, son on saniyede kızarıp atar.
 	var left: float = state.time_left()
 	var hurry: bool = mode == Mode.PLAY and left < 10.0
