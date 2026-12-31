@@ -45,7 +45,8 @@ var glow: Array[Dictionary] = []  # yeni kapanan alanların parlaması
 var flies: Array[Dictionary] = [] # arkada gezen ateş böcekleri
 var trails: Array[PackedVector2Array] = []
 var squash: Array[float] = []
-var thumbs: Array[Dictionary] = []
+var thumbs: Dictionary = {}   # harita sırası -> küçük resmi, ilk gösterimde hazırlanır
+var picking: bool = false    # Haritalar ekranında kategori listesi açık
 var whole: Array[Rect2] = []      # haritanın başlangıçtaki tamamı
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var origin: Vector2
@@ -62,8 +63,6 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	state.restore()
 	set_palette(state.economy.current("frame"))
-	for m: Dictionary in LevelConfig.LIST:
-		thumbs.append({"fill": Field.slabs(LevelConfig.poly(m)), "rocks": LevelConfig.rocks(m)})
 	for i: int in 16:
 		flies.append({"x": randf(), "y": randf(), "s": randf_range(0.4, 1.0), "p": randf() * TAU})
 	add_child(audio)
@@ -397,15 +396,29 @@ func _action(id: String) -> void:
 			platform.open_account()
 		"maps":
 			page = _page_of(state.level)
+			picking = false
 			audio.play("cut", 0.9)
 			if summary:
 				_leave(_to.bind(Mode.MAPS))
 			else:
 				_to(Mode.MAPS)
 		"page":
-			page = (page + 1) % pages.size()
+			page = _other_page()
 			mode_time = 0.0
 			audio.play("cut")
+		"packs":
+			picking = true
+			mode_time = 0.0
+			audio.play("cut", 0.9)
+		"pack":
+			var first: int = LevelConfig.PACKS[id.get_slice(":", 1).to_int()].x
+			if state.progress.is_open(first):
+				picking = false
+				page = _page_of(first)
+				mode_time = 0.0
+				audio.play("cut")
+			else:
+				audio.play("bounce", 0.7)
 		"map":
 			var i: int = id.get_slice(":", 1).to_int()
 			if not state.progress.is_open(i):
@@ -681,9 +694,13 @@ func _draw_hud() -> void:
 	var title: String = "%d. %s" % [state.level - LevelConfig.pack_start(state.level) + 1, state.config()["name"]]
 	_text(title + ("  x%d" % state.speed if state.speed > 1 and mode != Mode.MENU else ""), Vector2(cx, y - 74.0), 36, muted_ink)
 	if mode == Mode.WIN or mode == Mode.OVER: # sonraki oyunun hızı
-		_button("speed", "Hız x%d" % state.rate, Rect2(origin.x + Field.SIZE * k - 150.0, y - 114.0, 150, 78), false, state.rate > 1, 1, 30)
-	if mode == Mode.MENU:
-		_coins(state.economy.coins, Vector2(origin.x + Field.SIZE * k - 62.0, y - 74.0), 34, line)
+		_button("speed", "Hız x%d" % state.rate, Rect2(origin.x, y - 114.0, 150, 78), false, state.rate > 1, 1, 30)
+	# Jeton hep sağ üstte; can kaybında kızarır, giden miktar üstünde uçar.
+	var hurt: float = broken if state.hit_coins > 0 else 0.0
+	var purse: Vector2 = Vector2(origin.x + Field.SIZE * k - 62.0, y - 74.0)
+	_coins(state.economy.coins, purse, 34, line.lerp(RED, hurt))
+	if hurt > 0.0:
+		_text("-%d" % state.hit_coins, purse + Vector2(0, -32.0 - 14.0 * (1.0 - hurt)), 34, Color(RED, minf(1.0, hurt * 2.0)))
 	_scaled(Vector2(cx, y), 1.0 + 0.22 * sin(bump * PI))
 	_text("%%%d" % roundi(shown * 100.0), Vector2(cx, y), 84, line.lerp(LIME, bump))
 	draw_set_transform(Vector2.ZERO)
@@ -709,8 +726,6 @@ func _draw_hud() -> void:
 			if i == field.lives and broken > 0.0:
 				var q: float = 1.0 - broken
 				_heart(c + Vector2(0, -30.0 * q), 20.0 * (1.0 + 1.2 * q), Color(HEART, broken))
-				if state.hit_coins > 0:
-					_text("-%d jeton" % state.hit_coins, Vector2(origin.x + 78.0, y - 66.0 - 14.0 * q), 36, Color(RED, minf(1.0, broken * 2.0)))
 	# Süre geri sayar, son on saniyede kızarıp atar.
 	var left: float = state.time_left()
 	var hurry: bool = mode == Mode.PLAY and left < 10.0
@@ -874,13 +889,10 @@ func _page_of(i: int) -> int:
 	return n
 
 
-func _page_name(n: int) -> String:
-	var p: Vector2i = pages[n]
-	var from: int = p.x - LevelConfig.pack_start(p.x)
-	return "%s %d-%d" % [LevelConfig.pack(p.x), from + 1, from + p.y]
-
-
 func _draw_maps() -> void:
+	if picking:
+		_draw_packs()
+		return
 	var here: Vector2i = pages[page]
 	var pack: String = LevelConfig.pack(here.x)
 	_text(pack, Vector2(view.x / 2.0, 90.0), 56, line)
@@ -888,11 +900,9 @@ func _draw_maps() -> void:
 	var h: float = minf(196.0, (view.y - 400.0) / 5.0)
 	var x0: float = view.x / 2.0 - (w * 3.0 + 28.0) / 2.0
 	var y0: float = (view.y - 5.0 * h - 56.0) / 2.0 + 10.0
-	var pack_size: int = 0
-	for p: Vector2i in pages:
-		if LevelConfig.pack(p.x) == pack:
-			pack_size += p.y
-	var sum: String = "%d / %d" % [state.progress.pack_stars(pack), pack_size * 3]
+	var n_pack: int = LevelConfig.pack_of(here.x)
+	var start: int = LevelConfig.PACKS[n_pack].x
+	var sum: String = "%d / %d" % [state.progress.pack_stars(n_pack), LevelConfig.PACKS[n_pack].y * 3]
 	_star(Vector2(view.x / 2.0 - 70.0, y0 - 38.0), 17.0, GOLD)
 	_text(sum, Vector2(view.x / 2.0 + 14.0, y0 - 38.0), 34, muted_ink)
 	for n: int in here.y:
@@ -905,9 +915,9 @@ func _draw_maps() -> void:
 		_scaled(r.get_center(), maxf(0.01, _pop(mode_time - 0.05 * floorf(n / 3.0))))
 		var z: float = (h - 84.0) / Field.SIZE
 		var at: Vector2 = Vector2(r.get_center().x - Field.SIZE * z / 2.0, r.position.y + 14.0)
-		for q: Rect2 in thumbs[i]["fill"]:
+		for q: Rect2 in _thumb(i)["fill"]:
 			draw_rect(Rect2(at + q.position * z, q.size * z).grow(0.5), Color(crop if got > 0 else muted_ink, 1.0 if open else 0.25))
-		for q: Rect2 in thumbs[i]["rocks"]:
+		for q: Rect2 in _thumb(i)["rocks"]:
 			draw_rect(Rect2(at + q.position * z, q.size * z), panel)
 		if open:
 			for b: Array in m["balls"]:
@@ -915,13 +925,59 @@ func _draw_maps() -> void:
 				draw_circle(at + Vector2(b[0], b[1]) * LevelConfig.U * z, 9.0 if kind == "b" else 6.0, GOLD if kind == "h" else RED)
 		else:
 			_lock(Vector2(r.get_center().x, at.y + Field.SIZE * z / 2.0))
-		_text(m["name"], Vector2(r.get_center().x, r.end.y - 48.0), 28, line if open else muted_ink)
+		_text(m["name"], Vector2(r.get_center().x, r.end.y - 48.0), 28 if str(m["name"]).length() < 13 else 23, line if open else muted_ink)
 		for s: int in 3:
 			_star(Vector2(r.get_center().x + (s - 1) * 30.0, r.end.y - 19.0), 11.0, GOLD if s < got else Color(muted_ink, 0.3))
 		draw_set_transform(Vector2.ZERO)
 	var y: float = y0 + 5.0 * h + 76.0
-	_button("menu", "Geri", Rect2(x0, y, 319, 110), false)
-	_button("page", _page_name((page + 1) % pages.size()), Rect2(x0 + 333.0, y, 319, 110), false)
+	_button("menu", "Geri", Rect2(x0, y, w, 110), false)
+	_button("packs", "Kategoriler", Rect2(x0 + w + 14.0, y, w, 110), false, false, 0, 32)
+	var other: Vector2i = pages[_other_page()]
+	if other != here:
+		_button("page", "%d-%d" % [other.x - start + 1, other.x - start + other.y], Rect2(x0 + 2.0 * (w + 14.0), y, w, 110), false)
+
+
+## Aynı kategorinin sonraki sayfası.
+func _other_page() -> int:
+	var n: int = page + 1
+	return n if n < pages.size() and LevelConfig.pack_of(pages[n].x) == LevelConfig.pack_of(pages[page].x) else _page_of(LevelConfig.pack_start(pages[page].x))
+
+
+func _thumb(i: int) -> Dictionary:
+	if not thumbs.has(i):
+		var m: Dictionary = LevelConfig.LIST[i]
+		thumbs[i] = {"fill": Field.slabs(LevelConfig.poly(m)), "rocks": LevelConfig.rocks(m)}
+	return thumbs[i]
+
+
+func _draw_packs() -> void:
+	_text("Kategoriler", Vector2(view.x / 2.0, 90.0), 56, line)
+	var x0: float = view.x / 2.0 - 326.0
+	var h: float = minf(180.0, (view.y - 366.0) / 5.0)
+	var y0: float = (view.y - 5.0 * h - 56.0) / 2.0 + 10.0
+	var now: int = LevelConfig.pack_of(state.level)
+	for n: int in LevelConfig.PACKS.size():
+		var p: Vector2i = LevelConfig.PACKS[n]
+		var r: Rect2 = Rect2(x0 + (n % 2) * 333.0, y0 + floorf(n / 2.0) * (h + 14.0), 319, h)
+		var open: bool = state.progress.is_open(p.x)
+		_button("pack:%d" % n, "", r, false, n == now, n / 2)
+		var c: Vector2 = r.get_center()
+		_scaled(c, maxf(0.01, _pop(mode_time - 0.05 * floorf(n / 2.0))))
+		var z: float = (h - 90.0) / Field.SIZE
+		var at: Vector2 = Vector2(c.x - Field.SIZE * z / 2.0, r.position.y + 12.0)
+		for q: Rect2 in _thumb(p.x + (6 if n == 0 else 0))["fill"]:
+			draw_rect(Rect2(at + q.position * z, q.size * z).grow(0.5), Color(crop if open else muted_ink, 1.0 if open else 0.25))
+		if not open:
+			_lock(at + Vector2.ONE * Field.SIZE * z / 2.0)
+		var name: String = LevelConfig.pack(p.x)
+		_text(name, Vector2(c.x, r.end.y - 54.0), 24 if name.length() > 16 else 30, line if open else muted_ink)
+		if open:
+			_star(Vector2(c.x - 50.0, r.end.y - 22.0), 11.0, GOLD)
+			_text("%d / %d" % [state.progress.pack_stars(n), p.y * 3], Vector2(c.x + 12.0, r.end.y - 22.0), 26, muted_ink)
+		else:
+			_text("Önceki kategoride %d / %d" % [mini(state.progress.pack_wins(n - 1), Progress.GATE), Progress.GATE], Vector2(c.x, r.end.y - 22.0), 22, muted_ink)
+		draw_set_transform(Vector2.ZERO)
+	_button("menu", "Geri", Rect2(x0, y0 + 5.0 * h + 76.0, 652, 110), false)
 
 
 func _draw_panel() -> void:
@@ -973,7 +1029,10 @@ func _draw_panel() -> void:
 			_coins(state.won_coins, mid + Vector2(0, 122), 52, GOLD)
 			_text(("Yeni rekor: %.1f sn" if state.new_best else "%.1f sn") % state.time, mid + Vector2(0, 186), 36, Color(line, fade))
 			var goal: Array = state.config()["stars"]
-			_text("3 yıldız %d sn, 2 yıldız %d sn" % [goal[0], goal[1]], mid + Vector2(0, 240), 30, Color(muted_ink, fade))
+			if state.opened != "":
+				_text("Yeni kategori: %s" % state.opened, mid + Vector2(0, 240), 32, Color(GOLD, fade))
+			else:
+				_text("3 yıldız %d sn, 2 yıldız %d sn" % [goal[0], goal[1]], mid + Vector2(0, 240), 30, Color(muted_ink, fade))
 			_letter_row(mid + Vector2(0, 284), 44.0)
 			_button("next", "Kelime oyunu" if state.words.ready() else _next_label(), main_button, true)
 			var low: float = _offer("double", "Reklam izle: +%d jeton" % state.won_coins, x, y + 24.0) if not doubled else y + 24.0
@@ -1025,7 +1084,7 @@ func _next_label() -> String:
 	var n: int = state.level + 1
 	if n == LevelConfig.LIST.size():
 		return "Başa dön"
-	return "Sonraki harita" if LevelConfig.pack(n) == LevelConfig.pack(state.level) else "%s açıldı!" % LevelConfig.pack(n)
+	return "Sonraki harita" if LevelConfig.pack(n) == LevelConfig.pack(state.level) else "Sonraki kategori"
 
 
 ## Toplanan harfler; yeni gelen zıplayarak belirir.

@@ -10,7 +10,8 @@ Ok kenarda gezer, dokununca içeri dönüp alanı keser. Topa değmeden tarlanı
 | `core/game_state.gd` | Süre, x1/x2/x3 hız, kombo, devam hakkı, kayıt |
 | `core/level_config.gd`, `data/levels.json` | Haritalar: şekil, hedef, süre, hız, yıldız eşikleri, kilit |
 | `core/economy.gd`, `data/shop.json` | Jeton, mağaza, günlük ödül, görevler |
-| `tools/ulkeler.py` | Ülke sınırlarından harita üretir (Natural Earth verisi) |
+| `tools/haritalar.py` | Ülke, kıta (`ulkeler.py`) ve simge (`sekiller/`) şekillerinden harita üretir, zorluğu ayarlar |
+| `web/lisanslar.txt` | Kullanılan açık kaynaklar ve lisansları |
 | `core/word_game.gd`, `data/words.json` | Kelime oyunu: her galibiyet bir harf, beş harf 30 saniyelik bir oyun |
 | `core/progress.gd` | Rekorlar ve yıldızlar |
 | `services/ad_manager.gd` | Reklam kuralları (sıklık, ödül türleri) |

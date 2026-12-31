@@ -43,12 +43,13 @@ func _init() -> void:
 	for m: Dictionary in LevelConfig.LIST:
 		ids[m["id"]] = true
 		ok(m["stars"][0] < m["stars"][1] and m["stars"][1] < m["time"], "süre sırası " + m["name"])
-		ok(Field.area_of(LevelConfig.poly(m)) > 0.0 and m["target"] > 0.4 and m["target"] < 0.9, "alan ve hedef " + m["name"])
+		ok(Field.area_of(LevelConfig.poly(m)) > 0.0 and m["target"] > 0.3 and m["target"] < 0.9, "alan ve hedef " + m["name"])
 		for b: Array in m["balls"]:
 			ok(Field.inside(LevelConfig.poly(m), Vector2(b[0], b[1]) * LevelConfig.U), "top içeride " + m["name"])
-	ok(ids.size() == LevelConfig.LIST.size() and ids.size() == 40, "40 ayrı harita")
-	ok(str(LevelConfig.pages(15)) == str([Vector2i(0, 15), Vector2i(15, 15), Vector2i(30, 10)]), "sayfalar kategoriye göre")
-	ok(LevelConfig.pack(29) == "Basit" and LevelConfig.pack(30) == "Avrupa" and LevelConfig.pack_start(35) == 30, "Avrupa 31. haritadan başlar")
+	ok(ids.size() == LevelConfig.LIST.size() and ids.size() == 300, "300 ayrı harita")
+	ok(LevelConfig.pages(15).size() == 20 and LevelConfig.pages(15)[3] == Vector2i(45, 15), "sayfalar kategoriye göre")
+	ok(LevelConfig.PACKS.size() == 10 and LevelConfig.PACKS.all(func(p: Vector2i) -> bool: return p.y == 30), "10 kategori, 30'ar harita")
+	ok(LevelConfig.pack(29) == "Basit" and LevelConfig.pack(30) == "Avrupa" and LevelConfig.pack_start(59) == 30 and LevelConfig.pack_start(60) == 60, "Avrupa 31. haritadan başlar")
 	for m: Dictionary in LevelConfig.LIST:
 		var p: PackedVector2Array = LevelConfig.poly(m)
 		for i: int in p.size():
@@ -126,6 +127,21 @@ func _init() -> void:
 	ok(not s.progress.is_open(30), "Avrupa kapalı başlar")
 	s.progress.stars[LevelConfig.LIST[29]["id"]] = 1
 	ok(s.progress.is_open(30) and not s.progress.is_open(31), "Basit bitince Avrupa açılır")
+	s = fresh()
+	for i: int in Progress.GATE - 1:
+		s.progress.stars[LevelConfig.LIST[i]["id"]] = 1
+	ok(not s.progress.is_open(30), "9 galibiyet yetmez")
+	s.level = 9
+	s.start(rng_of(1))
+	win(s, 1.0)
+	ok(s.progress.is_open(30) and not s.progress.is_open(31) and not s.progress.is_open(60) and s.opened == "Avrupa", "10 galibiyet sonraki kategoriyi açar")
+	s.start(rng_of(1))
+	win(s, 1.0)
+	ok(s.opened == "", "kategori bir kez duyurulur")
+	for m: Dictionary in LevelConfig.LIST:
+		s.progress.win(m["id"], 123.45, 3)
+	s.words.seen = "KALEM".repeat(WordGame.MEMORY)
+	ok(s.cloud_json().length() < 30000, "dolu kayıt buluta sığar: %d" % s.cloud_json().length())
 	# Kombo
 	s = fresh()
 	s.field.balls[0]["pos"] = Vector2(560, 560)

@@ -45,7 +45,10 @@ jobs:
         run: |
           godot --headless --path . --import > /dev/null 2>&1 || true
           godot --headless --path . -s tests/rules.gd
-          godot --headless --path . -s tests/run.gd
+          is=()
+          for i in 0 1 2 3 4 5 6 7; do godot --headless --path . -s tests/run.gd -- $i > /tmp/t$i.txt 2>&1 & is+=($!); done
+          hata=0; for p in "${is[@]}"; do wait "$p" || hata=1; done
+          grep -hE "FAIL|kontrol=" /tmp/t?.txt; exit $hata
       - name: Derle
         run: ./build.sh
       - name: Paketle

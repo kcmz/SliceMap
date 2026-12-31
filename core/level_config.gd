@@ -7,10 +7,12 @@ extends RefCounted
 ##   target  kapatılacak oran;  time  süre sınırı (sn)
 ##   stars   [üç yıldız süresi, iki yıldız süresi] (sn)
 ##   pack    kategori adı; yoksa "Basit"
-##   unlock  "free" hep açık, "previous" önceki harita kazanılınca açılır
+##   unlock  "free" hep açık, "previous" önceki harita kazanılınca açılır;
+##           kategorinin ilk haritası önceki kategoride Progress.GATE harita kazanılınca da açılır
 
 const U: float = 50.0
 static var LIST: Array[Dictionary] = _read()
+static var PACKS: Array[Vector2i] = _packs() # kategoriler: [ilk harita, adet]
 
 
 static func _read() -> Array[Dictionary]:
@@ -24,20 +26,34 @@ static func pack(i: int) -> String:
 	return LIST[i].get("pack", "Basit")
 
 
+static func _packs() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i: int in LIST.size():
+		if out.is_empty() or pack(i) != pack(i - 1):
+			out.append(Vector2i(i, 0))
+		out[-1].y += 1
+	return out
+
+
+## Haritanın kategorisi, PACKS içindeki sırası.
+static func pack_of(i: int) -> int:
+	var n: int = 0
+	while n < PACKS.size() - 1 and PACKS[n + 1].x <= i:
+		n += 1
+	return n
+
+
 ## Kategorinin ilk haritası.
 static func pack_start(i: int) -> int:
-	while i > 0 and pack(i - 1) == pack(i):
-		i -= 1
-	return i
+	return PACKS[pack_of(i)].x
 
 
 ## Harita ekranının sayfaları: [ilk, adet]. Sayfada tek kategori durur.
 static func pages(size: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for i: int in LIST.size():
-		if out.is_empty() or pack(i) != pack(i - 1) or out[-1].y == size:
-			out.append(Vector2i(i, 0))
-		out[-1].y += 1
+	for p: Vector2i in PACKS:
+		for i: int in range(p.x, p.x + p.y, size):
+			out.append(Vector2i(i, mini(size, p.x + p.y - i)))
 	return out
 
 

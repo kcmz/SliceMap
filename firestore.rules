@@ -8,7 +8,7 @@ service cloud.firestore {
       allow create, update: if own()
         && request.resource.data.keys().hasOnly(['progress', 'updated'])
         && request.resource.data.progress is string
-        && request.resource.data.progress.size() < 8000
+        && request.resource.data.progress.size() < 40000
         && request.resource.data.updated == request.time;
     }
   }

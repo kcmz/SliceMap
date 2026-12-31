@@ -14,19 +14,132 @@ from shapely.geometry import shape, box
 from shapely.affinity import scale, translate
 from shapely.ops import unary_union
 
-# kaynak adı: (id, ad, kategori, toplar [hız, tür], hedef, yakın adaları kat)
-ULKE = [
-    ("France", "fransa", "Fransa", "Avrupa", [[225, ""]], 0.78, 0),
-    ("Spain", "ispanya", "İspanya", "Avrupa", [[250, ""]], 0.75, 0),
-    ("Poland", "polonya", "Polonya", "Avrupa", [[205, ""], [205, ""]], 0.65, 0),
-    ("Germany", "almanya", "Almanya", "Avrupa", [[215, "b"]], 0.8, 0),
-    ("Portugal", "portekiz", "Portekiz", "Avrupa", [[240, ""]], 0.82, 0),
-    ("Finland", "finlandiya", "Finlandiya", "Avrupa", [[210, "h"]], 0.82, 0),
-    ("United Kingdom", "britanya", "Britanya", "Avrupa", [[240, ""]], 0.85, 0),
-    ("Sweden", "isvec", "İsveç", "Avrupa", [[205, ""], [205, ""]], 0.6, 0),
-    ("Italy", "italya", "İtalya", "Avrupa", [[215, ""], [205, ""]], 0.6, 1),
-    ("Turkey", "turkiye", "Türkiye", "Avrupa", [[215, ""], [200, "h"]], 0.65, 1),
-]
+# Kıta başına 30 ülke. Satır: kaynak adı|id|ad; sondaki + yakın adaları da katar.
+KITALAR = {
+    "Avrupa": """France|fransa|Fransa
+Spain|ispanya|İspanya
+Poland|polonya|Polonya
+Germany|almanya|Almanya
+Portugal|portekiz|Portekiz
+Finland|finlandiya|Finlandiya
+United Kingdom|britanya|Britanya
+Sweden|isvec|İsveç
+Italy|italya|İtalya+
+Turkey|turkiye|Türkiye+
+Iceland|izlanda|İzlanda
+Ireland|irlanda|İrlanda
+Netherlands|hollanda|Hollanda+
+Switzerland|isvicre|İsviçre
+Belgium|belcika|Belçika
+Greece|yunanistan|Yunanistan+
+Ukraine|ukrayna|Ukrayna
+Romania|romanya|Romanya
+Bulgaria|bulgaristan|Bulgaristan
+Hungary|macaristan|Macaristan
+Austria|avusturya|Avusturya
+Czechia|cekya|Çekya
+Denmark|danimarka|Danimarka+
+Norway|norvec|Norveç
+Serbia|sirbistan|Sırbistan
+Belarus|belarus|Belarus
+Lithuania|litvanya|Litvanya
+Latvia|letonya|Letonya
+Estonia|estonya|Estonya+""",
+    "Asya": """India|hindistan|Hindistan
+China|cin|Çin
+Saudi Arabia|arabistan|S. Arabistan
+Iran|iran|İran
+Mongolia|mogolistan|Moğolistan
+Japan|japonya|Japonya+
+Kazakhstan|kazakistan|Kazakistan
+South Korea|guneykore|Güney Kore
+Thailand|tayland|Tayland
+Sri Lanka|srilanka|Sri Lanka
+Pakistan|pakistan|Pakistan
+Iraq|irak|Irak
+Afghanistan|afganistan|Afganistan
+Uzbekistan|ozbekistan|Özbekistan
+Turkmenistan|turkmenistan|Türkmenistan
+Oman|umman|Umman
+Yemen|yemen|Yemen
+Syria|suriye|Suriye
+Jordan|urdun|Ürdün
+Azerbaijan|azerbaycan|Azerbaycan
+Georgia|gurcistan|Gürcistan
+Kyrgyzstan|kirgizistan|Kırgızistan
+Tajikistan|tacikistan|Tacikistan
+Nepal|nepal|Nepal
+Bangladesh|banglades|Bangladeş
+Myanmar|myanmar|Myanmar
+Vietnam|vietnam|Vietnam
+Cambodia|kambocya|Kamboçya
+North Korea|kuzeykore|Kuzey Kore""",
+    "Afrika": """Egypt|misir|Mısır
+Madagascar|madagaskar|Madagaskar
+South Africa|guneyafrika|Güney Afrika
+Algeria|cezayir|Cezayir
+Somalia|somali|Somali
+Libya|libya|Libya
+Nigeria|nijerya|Nijerya
+Morocco|fas|Fas
+Tunisia|tunus|Tunus
+Kenya|kenya|Kenya
+Ethiopia|etiyopya|Etiyopya
+Sudan|sudan|Sudan
+Dem. Rep. Congo|kongodc|Kongo DC
+Tanzania|tanzanya|Tanzanya
+Namibia|namibya|Namibya
+Botswana|botsvana|Botsvana
+Zimbabwe|zimbabve|Zimbabve
+Zambia|zambiya|Zambiya
+Angola|angola|Angola
+Mozambique|mozambik|Mozambik
+Cameroon|kamerun|Kamerun
+Ghana|gana|Gana
+Côte d'Ivoire|fildisi|Fildişi Sahili
+Mali|mali|Mali
+Niger|nijer|Nijer
+Chad|cad|Çad
+Mauritania|moritanya|Moritanya
+Senegal|senegal|Senegal
+Uganda|uganda|Uganda""",
+    "Amerika ve Okyanusya": """United States of America|abd|ABD
+Brazil|brezilya|Brezilya
+Australia|avustralya|Avustralya
+Canada|kanada|Kanada
+Mexico|meksika|Meksika
+Argentina|arjantin|Arjantin
+New Zealand|yenizelanda|Yeni Zelanda+
+Cuba|kuba|Küba
+Peru|peru|Peru
+Colombia|kolombiya|Kolombiya
+Venezuela|venezuela|Venezuela
+Greenland|gronland|Grönland
+Bolivia|bolivya|Bolivya
+Paraguay|paraguay|Paraguay
+Uruguay|uruguay|Uruguay
+Ecuador|ekvador|Ekvador
+Guyana|guyana|Guyana
+Suriname|surinam|Surinam
+Honduras|honduras|Honduras
+Nicaragua|nikaragua|Nikaragua
+Guatemala|guatemala|Guatemala
+Costa Rica|kostarika|Kosta Rika
+Panama|panama|Panama
+Haiti|haiti|Haiti
+Dominican Rep.|dominik|Dominik C.
+Jamaica|jamaika|Jamaika
+Papua New Guinea|papua|Papua Y. Gine
+Chile|sili|Şili""",
+}
+# Kıtanın kendisi, kategorinin ilk haritası: kesilecek kutu (boylam, enlem) ve sınırdaki ülkeler.
+KITA = {
+    "Avrupa": [("avrupa", "Avrupa Kıtası", (-11, 35, 45, 72), "Turkey|Syria|Tunisia|Algeria|Morocco|Cyprus|N. Cyprus|Kazakhstan|Georgia|Azerbaijan|Armenia|Iraq|Iran|Lebanon")],
+    "Asya": [("asya", "Asya Kıtası", (26, -11, 180, 78), "Egypt|Sudan|S. Sudan|Eritrea|Ethiopia|Djibouti|Somalia|Somaliland|Kenya|Uganda|Dem. Rep. Congo|Tanzania|Rwanda|Burundi|Zambia|Malawi|Mozambique|Libya|Central African Rep.|Ukraine|Belarus|Moldova|Romania|Bulgaria|Greece|Finland|Norway|Estonia|Latvia|Lithuania|Papua New Guinea|Australia|Madagascar|Seychelles|Comoros")],
+    "Afrika": [("afrika", "Afrika Kıtası", (-19, -36, 52, 38), "Spain|Portugal|Italy|Greece|Malta|Turkey|Syria|Israel|Palestine|Lebanon|Jordan|Saudi Arabia|Yemen|Iraq|Iran|Kuwait|Oman|Cyprus|N. Cyprus|Madagascar|Qatar|Bahrain|United Arab Emirates|Azerbaijan")],
+    "Amerika ve Okyanusya": [("kuzeyamerika", "Kuzey Amerika", (-170, 7, -52, 72), "Russia|Greenland|Iceland|Colombia|Venezuela|Guyana|Suriname|Trinidad and Tobago"),
+                             ("guneyamerika", "Güney Amerika", (-82, -56, -34, 13), "Panama|Costa Rica|Nicaragua|Honduras|El Salvador")],
+}
 N, M = 24, 2  # 12 birim = 24 hücre; 1 birim = 2 hücre
 
 
@@ -55,7 +168,8 @@ def bagli(s):
     return best
 
 
-def hucreler(g, adalar):
+def hucreler(g, adalar, kalan=.9):
+    """Coğrafi şekli 24 x 24 hücreye çevirir."""
     g = g.buffer(0)
     if g.geom_type == "MultiPolygon":
         big = max(g.geoms, key=lambda p: p.area)
@@ -65,7 +179,16 @@ def hucreler(g, adalar):
     a, b, c, d = g.bounds
     k = N / max(c - a, d - b)
     g = scale(translate(g, -a, -b), k, k, origin=(0, 0))
-    s = {(x, y) for x in range(N) for y in range(N) if box(x, y, x + 1, y + 1).intersection(g).area >= .45}
+    for kalin in range(9):               # ince ülkeyi kopmayacak kadar kalınlaştır
+        q = g.buffer(kalin * .2)
+        s = {(x, y) for x in range(N) for y in range(N) if box(x, y, x + 1, y + 1).intersection(q).area >= .45}
+        if s and len(bagli(acma(s))) >= kalan * len(s):
+            break
+    return duzelt(s)
+
+
+def duzelt(s):
+    """Tek parça, deliksiz, en az 1 birim kalın ve ortalanmış şekil."""
     hepsi = {(x, y) for x in range(-3, N + 3) for y in range(-3, N + 3)}
     s = hepsi - acma(hepsi - s)          # dar girintileri doldur
     s = {p for p in s if 0 <= p[0] < N and 0 <= p[1] < N}
@@ -106,19 +229,12 @@ def top_yerleri(s, adet):
     return [[v / 2 for v in p] for p in out]
 
 
-if __name__ == "__main__":
-    dunya = {c["n"]: shape(c["g"]) for c in json.load(open(sys.argv[1]))}
-    liste = json.load(open(sys.argv[2], encoding="utf8"))
-    eski = {m["id"]: m for m in liste}
-    for kaynak, id_, ad, kat, toplar, hedef, adalar in ULKE:
-        s = hucreler(dunya[kaynak], adalar)
-        yer = top_yerleri(s, len(toplar))
-        m = {"id": id_, "name": ad, "pack": kat, "poly": cokgen(s), "balls": [[*p, v] + ([t] if t else []) for p, (v, t) in zip(yer, toplar)],
-             "target": hedef, "time": 90, "stars": [30, 55], "unlock": "previous"}
-        if id_ in eski:
-            m["time"], m["stars"] = eski[id_]["time"], eski[id_]["stars"]
-            eski[id_].clear(); eski[id_].update(m)
-        else:
-            liste.append(m)
-        print(f"{ad:12s} köşe {len(m['poly']) // 2:3d} alan %{len(s) / N / N * 100:.0f} toplar {m['balls']}")
-    open(sys.argv[2], "w", encoding="utf8").write("[\n" + ",\n".join("  " + json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in liste) + "\n]\n")
+def ulkeler(kaynak):
+    dunya = {c["n"]: shape(c["g"]) for c in json.load(open(kaynak))}
+    for kat, satirlar in KITALAR.items():
+        for id_, ad, kutu, disi in KITA[kat]:
+            parca = [g.buffer(0).intersection(box(*kutu)) for n, g in dunya.items() if n not in disi.split("|")]
+            yield id_, ad, kat, hucreler(unary_union([p for p in parca if not p.is_empty]).buffer(.4), False)
+        for l in satirlar.split("\n"):
+            ad0, id_, ad = l.split("|")
+            yield id_, ad.rstrip("+"), kat, hucreler(dunya[ad0], ad.endswith("+"), .7 if kat == "Avrupa" else .9)

@@ -1,0 +1,155 @@
+#Hayvanlar
+f:cat Kedi
+f:rabbit-face Tavşan
+f:elephant Fil
+f:duck Ördek
+f:two-hump-camel Deve
+m:shark Köpekbalığı
+f:butterfly Kelebek
+f:gorilla Goril
+g:tortoise Kaplumbağa
+f:kangaroo Kanguru
+f:eagle Kartal
+f:cow İnek
+f:crab Yengeç
+g:goose Kaz
+f:wolf Kurt
+f:giraffe Zürafa
+f:dolphin Yunus
+f:goat Keçi
+f:peacock Tavus Kuşu
+f:t-rex T-Rex
+g:seahorse Denizatı
+f:dog Köpek
+g:toucan Tukan
+f:moose Mus
+f:jellyfish Denizanası
+f:sauropod Brakiyozor
+g:ostrich Deve Kuşu
+f:deer Geyik
+g:snake Yılan
+f:spider Örümcek
+#Başkentler
+s:ankara Ankara
+p:paris--eiffel-tower Paris
+f:tokyo-tower Tokyo
+g:tower-bridge Londra
+g:india-gate Yeni Delhi
+g:coliseum Roma
+g:pagoda Pekin
+p:berlin--brandenburg-gate Berlin
+g:capitol Vaşington
+g:egyptian-sphinx Kahire
+p:moscow Moskova
+p:amsterdam--windmill Amsterdam
+g:greek-temple Atina
+f:ferris-wheel Viyana
+f:mosque Abu Dabi
+s:riyad Riyad
+f:maple-leaf Ottawa
+p:kuala-lumpur Kuala Lumpur
+s:bruksel Brüksel
+p:argentina--obelisk Buenos Aires
+s:canberra Kanberra
+p:singapore Singapur
+p:budapest--citadella Budapeşte
+p:dublin--castle Dublin
+p:stockholm Stockholm
+p:prague--charles-bridge-tower Prag
+p:seoul--gyeongbokgung-palace Seul
+p:mexico-city--angel-of-independence Meksiko
+p:uruguay--palacio-salvo Montevideo
+p:copenhagen--snekkja Kopenhag
+#Araçlar ve Eşyalar
+f:automobile Otomobil
+f:house Ev
+f:rocket Uzay Roketi
+f:t-shirt Tişört
+f:key Ev Anahtarı
+f:bus Otobüs
+f:sailboat Yelkenli
+f:bell Zil
+f:hammer Tokmak
+f:umbrella Şemsiye
+f:tractor Traktör
+f:light-bulb Ampul
+f:crown Taç
+f:airplane Uçak
+f:magnet Mıknatıs
+f:locked Kilit
+f:motorcycle Motosiklet
+f:trophy Kupa
+f:guitar Gitar
+f:locomotive Lokomotif
+f:dress Elbise
+f:helicopter Helikopter
+f:chair Sandalye
+f:anchor Çapa
+f:wrench İngiliz Anahtarı
+f:puzzle-piece Yapboz
+f:bicycle Bisiklet
+f:high-heeled-shoe Topuklu
+f:scissors Makas
+f:microscope Mikroskop
+#Yiyecekler
+f:red-apple Elma
+f:pear Armut
+f:banana Muz
+f:watermelon Karpuz
+f:mushroom Mantar
+f:carrot Havuç
+f:pizza Pizza
+f:strawberry Çilek
+f:birthday-cake Yaş Pasta
+f:eggplant Patlıcan
+f:hamburger Hamburger
+f:soft-ice-cream Dondurma
+f:pineapple Ananas
+f:cheese-wedge Peynir
+f:lollipop Lolipop
+f:grapes Üzüm
+f:croissant Kruvasan
+f:bell-pepper Dolmalık Biber
+f:poultry-leg But
+f:ear-of-corn Mısır Koçanı
+f:candy Şeker
+f:cupcake Kap Kek
+f:broccoli Brokoli
+f:hot-dog Sosisli
+f:garlic Sarımsak
+f:cooking Sahanda Yumurta
+f:hot-pepper Acı Biber
+f:peanuts Yer Fıstığı
+f:cup-with-straw Limonata
+f:cherries Kiraz
+#Karakterler
+f:ghost Hayalet
+f:teddy-bear Ayıcık
+g:snowman Kardan Adam
+f:ninja Ninja
+g:gingerbread-man Kurabiye Adam
+g:witch-face Cadı
+f:alien-monster Uzay Canavarı
+g:queen-crown Kraliçe
+f:unicorn Tek Boynuz
+g:pirate-hat Korsan
+g:wizard-face Büyücü
+g:space-suit Astronot
+f:cowboy-hat-face Kovboy
+g:viking-helmet Viking
+f:dragon Ejderha
+g:fairy Peri
+g:vampire-dracula Vampir
+g:samurai-helmet Samuray
+g:frankenstein-creature Yamalı Dev
+g:jester-hat Soytarı
+g:pegasus Kanatlı At
+g:dwarf-face Cüce
+g:mermaid Deniz Kızı
+g:djinn Lamba Cini
+g:balloon-dog Balon Köpek
+g:robot-golem Robot
+g:black-knight-helm Şövalye
+g:centaur Sentor
+g:shambling-zombie Zombi
+g:werewolf Kurt Adam

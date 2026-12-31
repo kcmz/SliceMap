@@ -1,5 +1,6 @@
 extends SceneTree
 const F = preload("res://core/field.gd")
+const Bot = preload("res://tests/bot.gd")
 var fails: int = 0
 var checks: int = 0
 
@@ -142,38 +143,7 @@ func fuzz(mi: int) -> void:
 				if d.x != 0.0 and d.y != 0.0: bad = true
 			if bad: ok(false, "eğik kenar " + name); break
 
-## Önce denemeyi hayalde oynayan oyuncu: her haritanın kazanılabildiğini gösterir.
 func bot(mi: int) -> void:
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	var wins: int = 0
-	var sum: float = 0.0
-	for g: int in 5:
-		rng.seed = g + 7
-		var f: F = F.from_map(LevelConfig.LIST[mi], rng)
-		var time: float = 0.0
-		while time < 120.0 and f.lives > 0 and not f.won():
-			if f.cut == F.Cut.NONE:
-				var c: F = copy(f)
-				if c.start_cut():
-					var was: float = c.progress()
-					while c.cut != F.Cut.NONE and c.lives == f.lives and not c.won(): c.step(1.0 / 60.0)
-					if c.progress() - was > 0.03: f.start_cut()
-			f.step(0.1)
-			time += 0.1
-		if f.won():
-			wins += 1
-			sum += time
-	print("%-10s kazanma %d/5 ortalama %.0f sn" % [LevelConfig.LIST[mi]["name"], wins, sum / maxi(wins, 1)])
-	ok(wins == 5, "kazanılabilir: " + LevelConfig.LIST[mi]["name"])
-
-func copy(f: F) -> F:
-	var c: F = F.new()
-	c.poly = f.poly.duplicate()
-	c.total = f.total
-	c.rocks = f.rocks
-	c.target = f.target
-	c.side = f.side
-	c.along = f.along
-	c.lives = f.lives
-	for b: Dictionary in f.balls: c.balls.append(b.duplicate())
-	return c
+	var r: Vector2 = Bot.play(LevelConfig.LIST[mi])
+	print("%-10s kazanma %d/5 ortalama %.0f sn" % [LevelConfig.LIST[mi]["name"], int(r.x), r.y])
+	ok(r.x == 5.0, "kazanılabilir: " + LevelConfig.LIST[mi]["name"])

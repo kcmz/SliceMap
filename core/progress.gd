@@ -2,6 +2,8 @@ class_name Progress
 extends RefCounted
 ## Oyuncunun kaydı: harita başına en iyi süre ve yıldız. Cihazda durur, girişte hesaptakiyle birleşir.
 
+const GATE: int = 10 # sonraki kategoriyi açan galibiyet sayısı
+
 var bests: Dictionary = {}
 var stars: Dictionary = {}
 var open_all: bool = false # yalnız deneme modunda, kaydedilmez
@@ -18,15 +20,26 @@ func win(id: String, time: float, star: int) -> bool:
 
 func is_open(i: int) -> bool:
 	var m: Dictionary = LevelConfig.LIST[i]
-	return i == 0 or open_all or m["unlock"] == "free" or stars.has(m["id"]) or stars.has(LevelConfig.LIST[i - 1]["id"])
+	if i == 0 or open_all or m["unlock"] == "free" or stars.has(m["id"]) or stars.has(LevelConfig.LIST[i - 1]["id"]):
+		return true
+	var n: int = LevelConfig.pack_of(i)
+	return i == LevelConfig.PACKS[n].x and pack_wins(n - 1) >= GATE
 
 
-func pack_stars(name: String) -> int:
-	var n: int = 0
-	for i: int in LevelConfig.LIST.size():
-		if LevelConfig.pack(i) == name:
-			n += stars.get(LevelConfig.LIST[i]["id"], 0)
-	return n
+func pack_wins(n: int) -> int:
+	var out: int = 0
+	var p: Vector2i = LevelConfig.PACKS[n]
+	for i: int in range(p.x, p.x + p.y):
+		out += 1 if stars.has(LevelConfig.LIST[i]["id"]) else 0
+	return out
+
+
+func pack_stars(n: int) -> int:
+	var out: int = 0
+	var p: Vector2i = LevelConfig.PACKS[n]
+	for i: int in range(p.x, p.x + p.y):
+		out += stars.get(LevelConfig.LIST[i]["id"], 0)
+	return out
 
 
 func to_dict() -> Dictionary:

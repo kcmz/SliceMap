@@ -32,6 +32,7 @@ var bought_lives: int = 0  # jetonla devam sayısı, her seferinde fiyat ikiye k
 var won_stars: int = 0
 var won_coins: int = 0
 var new_best: bool = false
+var opened: String = ""   # bu galibiyetin açtığı kategori
 
 
 static func today() -> int:
@@ -102,7 +103,10 @@ func tick(real: float) -> Array[Dictionary]:
 func _win() -> void:
 	won_stars = 1 if revived else LevelConfig.stars_for(config(), time)
 	var first: bool = not progress.stars.has(config()["id"])
+	var next_pack: int = LevelConfig.pack_of(level) + 1
+	var was_open: bool = next_pack >= LevelConfig.PACKS.size() or progress.is_open(LevelConfig.PACKS[next_pack].x)
 	new_best = progress.win(config()["id"], time, won_stars)
+	opened = LevelConfig.pack(LevelConfig.PACKS[next_pack].x) if not was_open and progress.is_open(LevelConfig.PACKS[next_pack].x) else ""
 	won_coins = Economy.win_coins(won_stars, first, best_combo) * speed
 	economy.add(won_coins)
 	words.add_letter()
